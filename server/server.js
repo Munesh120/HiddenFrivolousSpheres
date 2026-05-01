@@ -478,11 +478,10 @@ async function ensureAdmin() {
         console.log('✅ Admin password reset');
       }
     } else {
-      const hashed = await bcrypt.hash('Admin@123', 10);
       await User.create({
         name: 'Super Admin',
         email: 'admin@example.com',
-        password: hashed,
+        password: 'Admin@123',
         role: 'admin',
         isApprovedInstructor: true
       });
@@ -494,15 +493,17 @@ async function ensureAdmin() {
 }
 
 // ======================= STATIC FILES =======================
-const clientPath = path.join(__dirname, 'client');
+const clientPath = path.join(__dirname, '..');
 app.use(express.static(clientPath));
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api')) return res.status(404).json({ error: 'API not found' });
-  res.sendFile(path.join(clientPath, 'index.html'));
+  const indexFile = path.join(clientPath, 'index.html');
+  if (fs.existsSync(indexFile)) return res.sendFile(indexFile);
+  res.status(404).send('Not found');
 });
 
 // ======================= START SERVER =======================
-const PORT = process.env.PORT || 5001;
+const PORT = process.env.PORT || 5000;
 app.listen(PORT, '0.0.0.0', async () => {
   console.log(`🚀 Server running on http://0.0.0.0:${PORT}`);
   await ensureAdmin();
