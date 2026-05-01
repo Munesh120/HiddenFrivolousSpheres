@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard — Pak eduToll</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../css/style.css">
+    <style>
+        /* Certificate off-screen render */
+        #certificate-template-wrapper { position:absolute; left:-9999px; top:0; }
+        .cert-container { width:800px; height:600px; background:white; border:15px solid #0056d2; padding:50px; text-align:center; position:relative; }
+        /* Module collapsible */
+        .collapsible-content { max-height:0; overflow:hidden; transition:max-height 0.35s ease-out; }
+        .collapsible-content.open { max-height:3000px; transition:max-height 0.5s ease-in; }
+        .module-header { cursor:pointer; transition:background 0.15s; }
+        .module-header:hover { background:#f9fafb; }
+        .item-icon { width:26px; text-align:center; }
+        .duration-text { font-size:0.7rem; color:#6b7280; white-space:nowrap; }
+        /* Skeleton wave */
+        .skeleton-wave { background:linear-gradient(90deg,#f0f0f0 25%,#e8e8e8 50%,#f0f0f0 75%); background-size:200% 100%; animation:skeleton-wave 1.5s infinite; }
+        @keyframes skeleton-wave { 0%{background-position:200% 0;} 100%{background-position:-200% 0;} }
+    </style>
+</head>
+<body class="bg-gray-50" style="font-family:'Inter',sans-serif;">
+
+<!-- ========== STICKY HEADER ========== -->
+<header class="pet-header" style="position:fixed; width:100%; top:0; left:0; z-index:100;">
+    <div class="w-full px-6 flex items-center justify-between h-full">
+
+        <!-- Left: Hamburger + Logo -->
+        <div class="flex items-center gap-4">
+            <button onclick="toggleSidebar()" class="pet-icon-btn" aria-label="Toggle menu">
+                <i class="fas fa-bars text-lg"></i>
+            </button>
+            <a href="#" class="pet-logo-text">Pak edu<span class="pet-logo-dot">Toll</span></a>
+        </div>
+
+        <!-- Center: Search -->
+        <div class="flex-1 max-w-sm mx-8 relative hidden md:block">
+            <div class="pet-search-wrap">
+                <i class="fas fa-search text-gray-400 text-sm"></i>
+                <input type="text" id="courseSearchInput" placeholder="Search courses…" onkeyup="handleSearch(this.value)">
+            </div>
+            <div id="searchResultsDropdown" class="absolute top-full left-0 w-full bg-white shadow-xl rounded-xl mt-2 hidden border border-gray-100 overflow-hidden z-50"></div>
+        </div>
+
+        <!-- Right: Notifications + Profile -->
+        <div class="flex items-center gap-3">
+            <button class="pet-icon-btn" aria-label="Notifications">
+                <i class="fas fa-bell text-gray-500"></i>
+            </button>
+            <button onclick="toggleDarkMode()" class="pet-icon-btn" aria-label="Toggle dark mode">
+                <span id="darkIcon">🌙</span>
+            </button>
+            <button onclick="toggleProfileMenu()" class="flex items-center gap-2 hover:opacity-80 transition-opacity">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-bold" style="background:#0056d2;" id="userAvatar">S</div>
+                <span class="text-sm font-medium text-gray-700 hidden md:inline" id="userName">Student</span>
+                <i class="fas fa-chevron-down text-xs text-gray-400"></i>
+            </button>
+        </div>
+    </div>
+</header>
+
+<!-- ========== SIDEBAR ========== -->
+<aside id="sidebarMenu" class="pet-sidebar">
+    <div class="flex items-center gap-3 mb-6 pb-5" style="border-bottom:1px solid #e5e7eb;">
+        <div class="w-11 h-11 rounded-full flex items-center justify-center text-white font-bold" style="background:#0056d2;" id="sidebarAvatar">S</div>
+        <div>
+            <p class="font-semibold text-gray-800 text-sm" id="sidebarName">Student</p>
+            <p class="text-xs text-gray-400">Learner</p>
+        </div>
+    </div>
+    <nav class="space-y-1">
+        <button onclick="showSection('dashboard', this, event)" class="pet-sidebar-link active">
+            <i class="fas fa-th-large w-5 text-center"></i> Dashboard
+        </button>
+        <button onclick="showSection('learning', this, event)" class="pet-sidebar-link">
+            <i class="fas fa-book-open w-5 text-center"></i> My Learning
+        </button>
+        <button onclick="showSection('certificates', this, event)" class="pet-sidebar-link">
+            <i class="fas fa-certificate w-5 text-center"></i> Certificates
+        </button>
+        <div class="pet-divider" style="margin:12px 0;"></div>
+        <button onclick="logout()" class="pet-sidebar-link danger">
+            <i class="fas fa-sign-out-alt w-5 text-center"></i> Logout
+        </button>
+    </nav>
+</aside>
+<div id="sidebarOverlay" class="fixed inset-0 bg-black/40 z-40 hidden" onclick="toggleSidebar()"></div>
+
+<!-- ========== MAIN CONTENT ========== -->
+<main class="pt-16 min-h-screen" id="mainContentArea">
+<div class="max-w-7xl mx-auto px-4 md:px-6 py-8">
+
+    <!-- ---- Welcome Banner ---- -->
+    <div class="pet-welcome-banner mb-8">
+        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div>
+                <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold tracking-widest uppercase mb-3" style="background:rgba(255,255,255,0.15); color:#bfdbfe;">Student Dashboard</span>
+                <h1 class="text-2xl md:text-4xl font-extrabold tracking-tight mb-2">
+                    Welcome back, <span id="welcomeName" style="color:#fde047;">Student</span> 👋
+                </h1>
+                <p class="text-sm md:text-base" style="color:#bfdbfe; max-width:520px; line-height:1.7;">
+                    Your learning journey continues. Pick up where you left off and keep building your skills.
+                </p>
+            </div>
+            <!-- Stats Snapshot -->
+            <div class="flex gap-4 shrink-0">
+                <div class="text-center bg-white/10 rounded-xl px-6 py-4 backdrop-blur-sm">
+                    <div class="text-2xl font-extrabold text-white" id="totalPoints">0</div>
+                    <div class="text-xs font-medium mt-1" style="color:#bfdbfe;">Points</div>
+                </div>
+                <div class="text-center bg-white/10 rounded-xl px-6 py-4 backdrop-blur-sm">
+                    <div class="text-2xl font-extrabold text-white" id="enrolledCount">0</div>
+                    <div class="text-xs font-medium mt-1" style="color:#bfdbfe;">Courses</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ---- Achievement Notification Bar ---- -->
+    <div id="achievementBar" class="hidden mb-6 pet-animate-pulse">
+        <div class="flex items-center justify-between gap-4 bg-amber-50 border border-amber-200 rounded-2xl p-4">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-amber-400 rounded-xl flex items-center justify-center text-2xl shadow-md shrink-0">🏆</div>
+                <div>
+                    <h4 class="text-sm font-bold text-amber-900">New Achievement Unlocked!</h4>
+                    <p id="achievementText" class="text-xs text-amber-700 mt-0.5"></p>
+                </div>
+            </div>
+            <button onclick="closeAchievement()" class="text-amber-400 hover:text-amber-700 transition-colors p-1">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- ---- Deadline Alert ---- -->
+    <div class="mb-8 flex items-center gap-3 p-4 bg-amber-50 border border-amber-200 rounded-2xl">
+        <span class="text-lg shrink-0">⏰</span>
+        <div class="flex-1">
+            <p class="text-sm font-semibold text-amber-900">Upcoming Deadline: Information Security Quiz</p>
+            <p class="text-xs text-amber-700 mt-0.5">Due in 2 days — Complete it to maintain your streak!</p>
+        </div>
+        <button class="pet-btn pet-btn-sm shrink-0" style="background:#d97706; color:#fff; border-radius:8px;">Take Now</button>
+    </div>
+
+    <!-- ---- Quick Actions ---- -->
+    <div class="mb-8">
+        <div class="pet-section-header">
+            <span class="pet-section-title">Quick Actions</span>
+            <div class="pet-section-line"></div>
+        </div>
+        <div class="flex md:grid md:grid-cols-4 gap-4 overflow-x-auto pb-2 no-scrollbar">
+            <!-- Resume -->
+            <div class="pet-action-card">
+                <div class="pet-action-icon" style="background:#eff6ff;">
+                    <i class="fas fa-play text-sm" style="color:#0056d2;"></i>
+                </div>
+                <span class="text-sm font-semibold text-gray-800">Resume Lesson</span>
+                <span class="pet-text-xs text-gray-400 mt-1">React Basics • 12:04</span>
+            </div>
+            <!-- Certificate -->
+            <div class="pet-action-card">
+                <div class="pet-action-icon" style="background:#f5f3ff;">
+                    <i class="fas fa-certificate text-sm" style="color:#7c3aed;"></i>
+                </div>
+                <span class="text-sm font-semibold text-gray-800">Get Certificate</span>
+                <span class="pet-text-xs text-gray-400 mt-1">1 Course Ready</span>
+            </div>
+            <!-- Community -->
+            <div class="pet-action-card">
+                <div class="pet-action-icon" style="background:#f0fdf4;">
+                    <i class="fas fa-users text-sm" style="color:#16a34a;"></i>
+                </div>
+                <span class="text-sm font-semibold text-gray-800">Community</span>
+                <span class="pet-text-xs text-gray-400 mt-1">Join Group Chat</span>
+            </div>
+            <!-- Doubt -->
+            <div class="pet-action-card">
+                <div class="pet-action-icon" style="background:#fffbeb;">
+                    <i class="fas fa-question-circle text-sm" style="color:#d97706;"></i>
+                </div>
+                <span class="text-sm font-semibold text-gray-800">Ask a Doubt</span>
+                <span class="pet-text-xs text-gray-400 mt-1">24/7 Support</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ---- Daily Study Goal ---- -->
+    <div class="pet-card mb-8">
+        <div class="flex items-start justify-between mb-4">
+            <div>
+                <h3 class="text-base font-semibold text-gray-800">Daily Study Goal</h3>
+                <p class="pet-text-xs text-gray-400 mt-0.5">Keep up the momentum!</p>
+            </div>
+            <span class="pet-badge pet-badge-green">60% Done</span>
+        </div>
+        <div class="flex justify-between items-end mb-2">
+            <p class="text-sm text-gray-600"><span class="text-xl font-bold" style="color:#0056d2;">3</span> / 5 Lessons</p>
+            <p class="pet-text-xs text-gray-400 italic">2 more to reach today's goal</p>
+        </div>
+        <div class="pet-progress-track">
+            <div class="pet-progress-fill" style="width:60%;"></div>
+        </div>
+        <div class="flex items-center gap-2 mt-4">
+            <span class="relative flex h-2 w-2">
+                <span class="pet-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+            </span>
+            <span class="pet-text-xs text-gray-400 uppercase tracking-widest font-semibold">1,240 students studying now</span>
+        </div>
+    </div>
+
+    <!-- ---- Recently Viewed ---- -->
+    <div class="mb-8">
+        <div class="pet-section-header">
+            <span class="pet-section-title">🕒 Recently Viewed</span>
+            <div class="pet-section-line"></div>
+        </div>
+        <div class="flex gap-4 overflow-x-auto pb-2 no-scrollbar">
+            <div class="pet-card" style="min-width:180px; padding:14px; cursor:pointer;">
+                <div class="h-16 rounded-lg flex items-center justify-center text-2xl mb-3" style="background:#eff6ff;">💻</div>
+                <p class="text-sm font-semibold text-gray-800 pet-truncate">React.js Basics</p>
+                <p class="pet-text-xs text-gray-400 mt-1">Last viewed: 2 hours ago</p>
+            </div>
+            <div class="pet-card" style="min-width:180px; padding:14px; cursor:pointer;">
+                <div class="h-16 rounded-lg flex items-center justify-center text-2xl mb-3" style="background:#f5f3ff;">🛡️</div>
+                <p class="text-sm font-semibold text-gray-800 pet-truncate">Network Security</p>
+                <p class="pet-text-xs text-gray-400 mt-1">Last viewed: Yesterday</p>
+            </div>
+            <div class="pet-card" style="min-width:180px; padding:14px; cursor:pointer;">
+                <div class="h-16 rounded-lg flex items-center justify-center text-2xl mb-3" style="background:#f0fdf4;">🤖</div>
+                <p class="text-sm font-semibold text-gray-800 pet-truncate">Machine Learning</p>
+                <p class="pet-text-xs text-gray-400 mt-1">Last viewed: 3 days ago</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ---- All Published Courses ---- -->
+    <div class="mb-10">
+        <div class="flex items-center justify-between mb-5">
+            <h2 class="text-xl font-bold text-gray-900">All Published Courses</h2>
+        </div>
+
+        <!-- Category Filters -->
+        <div class="flex gap-3 overflow-x-auto pb-3 mb-6 no-scrollbar">
+            <button onclick="filterCourses('all', this)"     class="pet-chip active">All</button>
+            <button onclick="filterCourses('web', this)"     class="pet-chip">Web Dev</button>
+            <button onclick="filterCourses('cyber', this)"   class="pet-chip">Cybersecurity</button>
+            <button onclick="filterCourses('ai', this)"      class="pet-chip">AI & ML</button>
+            <button onclick="filterCourses('mobile', this)"  class="pet-chip">Mobile Apps</button>
+            <button onclick="filterCourses('uiux', this)"    class="pet-chip">UI/UX</button>
+            <button onclick="filterCourses('db', this)"      class="pet-chip">Database</button>
+            <button onclick="filterCourses('cloud', this)"   class="pet-chip">Cloud</button>
+            <button onclick="filterCourses('data', this)"    class="pet-chip">Data Science</button>
+            <button onclick="filterCourses('marketing', this)" class="pet-chip">Marketing</button>
+        </div>
+
+        <!-- Courses Grid -->
+        <div id="coursesContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            <!-- Skeleton Loaders -->
+            <div class="pet-card" style="padding:0; overflow:hidden;">
+                <div class="skeleton-wave h-36 w-full"></div>
+                <div class="p-4 space-y-2">
+                    <div class="skeleton-wave h-4 w-3/4 rounded"></div>
+                    <div class="skeleton-wave h-3 w-1/2 rounded"></div>
+                    <div class="skeleton-wave h-8 w-full rounded mt-3"></div>
+                </div>
+            </div>
+            <div class="pet-card" style="padding:0; overflow:hidden;">
+                <div class="skeleton-wave h-36 w-full"></div>
+                <div class="p-4 space-y-2">
+                    <div class="skeleton-wave h-4 w-3/4 rounded"></div>
+                    <div class="skeleton-wave h-3 w-1/2 rounded"></div>
+                    <div class="skeleton-wave h-8 w-full rounded mt-3"></div>
+                </div>
+            </div>
+            <div class="pet-card" style="padding:0; overflow:hidden;">
+                <div class="skeleton-wave h-36 w-full"></div>
+                <div class="p-4 space-y-2">
+                    <div class="skeleton-wave h-4 w-3/4 rounded"></div>
+                    <div class="skeleton-wave h-3 w-1/2 rounded"></div>
+                    <div class="skeleton-wave h-8 w-full rounded mt-3"></div>
+                </div>
+            </div>
+            <div class="pet-card" style="padding:0; overflow:hidden;">
+                <div class="skeleton-wave h-36 w-full"></div>
+                <div class="p-4 space-y-2">
+                    <div class="skeleton-wave h-4 w-3/4 rounded"></div>
+                    <div class="skeleton-wave h-3 w-1/2 rounded"></div>
+                    <div class="skeleton-wave h-8 w-full rounded mt-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ---- AI Recommendations ---- -->
+    <section class="mb-12">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-3">
+            <div>
+                <h2 class="text-xl font-bold text-gray-900 flex items-center gap-2">
+                    <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-sm" style="background:#eff6ff; color:#0056d2;">
+                        <i class="fas fa-magic"></i>
+                    </span>
+                    Recommended for You
+                </h2>
+                <p class="text-sm text-gray-500 mt-1">Based on your interest in <span class="font-semibold" style="color:#0056d2;">Cybersecurity & Full-Stack</span></p>
+            </div>
+            <button class="pet-btn pet-btn-outline pet-btn-sm">Explore All</button>
+        </div>
+        <div id="recommendationsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+
+    <!-- ---- Achievement Cards ---- -->
+    <section class="mb-12">
+        <div class="pet-section-header">
+            <span class="pet-section-title">Your Achievements</span>
+            <div class="pet-section-line"></div>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="pet-card text-center" style="padding:20px 16px;">
+                <div class="text-3xl mb-2">🏆</div>
+                <p class="text-sm font-semibold text-gray-800">Quiz Champion</p>
+                <p class="pet-text-xs text-gray-400 mt-1">Passed 5 quizzes</p>
+            </div>
+            <div class="pet-card text-center" style="padding:20px 16px;">
+                <div class="text-3xl mb-2">🔥</div>
+                <p class="text-sm font-semibold text-gray-800">7-Day Streak</p>
+                <p class="pet-text-xs text-gray-400 mt-1">Study every day</p>
+            </div>
+            <div class="pet-card text-center" style="padding:20px 16px; border-color:#e5e7eb; opacity:0.45;">
+                <div class="text-3xl mb-2">🎓</div>
+                <p class="text-sm font-semibold text-gray-600">First Certificate</p>
+                <p class="pet-text-xs text-gray-400 mt-1">Complete a course</p>
+            </div>
+            <div class="pet-card text-center" style="padding:20px 16px; border-color:#e5e7eb; opacity:0.45;">
+                <div class="text-3xl mb-2">⭐</div>
+                <p class="text-sm font-semibold text-gray-600">Top Learner</p>
+                <p class="pet-text-xs text-gray-400 mt-1">Reach #1 rank</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ---- Community Feed ---- -->
+    <section class="mb-12">
+        <div class="pet-card" style="padding:24px;">
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="text-base font-semibold text-gray-900">Community Feed</h3>
+                <button id="showAllBtn" onclick="toggleFeeds()" class="hidden pet-btn pet-btn-outline pet-btn-sm"></button>
+            </div>
+            <!-- Post Input -->
+            <div class="flex gap-3 mb-5">
+                <div class="w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-white text-xs font-bold" style="background:#0056d2;">S</div>
+                <div class="flex-1 flex items-center gap-2 bg-gray-50 rounded-full px-4 py-2 border border-gray-200">
+                    <input type="text" id="postInput" placeholder="Share something with your peers…" class="flex-1 bg-transparent text-sm outline-none text-gray-700" style="border:none;">
+                    <button onclick="addPost()" class="pet-icon-btn" style="width:30px;height:30px;background:#0056d2;color:#fff;border-radius:50%;">
+                        <i class="fas fa-paper-plane text-xs"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="communityContainer" class="space-y-1 divide-y divide-gray-50"></div>
+        </div>
+    </section>
+
+</div>
+</main>
+
+<!-- ========== COURSE DETAIL MODAL ========== -->
+<div id="courseModal" class="hidden fixed inset-0 z-50 overflow-y-auto" style="background:rgba(0,0,0,0.45);">
+    <div class="min-h-screen flex items-start justify-center py-10 px-4">
+        <div class="bg-white rounded-2xl w-full max-w-4xl shadow-2xl">
+            <div class="flex justify-between items-center px-6 py-5 border-b border-gray-100">
+                <h2 id="modalCourseTitle" class="text-xl font-bold text-gray-900"></h2>
+                <div class="flex items-center gap-2">
+                    <button onclick="refreshCourseData()" class="pet-btn pet-btn-outline pet-btn-sm">
+                        <i class="fas fa-sync-alt text-xs"></i> Refresh
+                    </button>
+                    <button onclick="closeModal()" class="pet-icon-btn text-gray-500 text-xl font-bold">&times;</button>
+                </div>
+            </div>
+            <div id="modalCourseContent" class="space-y-3 max-h-96 overflow-y-auto p-6"></div>
+            <div id="modalEnrollButton" class="px-6 pb-6"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ========== CERTIFICATE TEMPLATE (Off-screen) ========== -->
+<div id="certificate-template-wrapper">
+    <div class="cert-container" id="certificateTemplate">
+        <h1 style="font-size:2rem;font-weight:800;color:#0056d2;">Certificate of Completion</h1>
+        <p style="margin:20px 0;font-size:1rem;color:#374151;">This is to certify that</p>
+        <h2 id="certStudentName" style="font-size:1.5rem;font-weight:700;color:#111827;"></h2>
+        <p style="margin:12px 0;">has successfully completed</p>
+        <h3 id="certCourseName" style="font-size:1.2rem;font-weight:600;color:#0056d2;"></h3>
+        <p style="margin-top:24px;font-size:0.85rem;color:#6b7280;">Pak eduToll · HEC Recognized Platform</p>
+    </div>
+</div>
+
+<!-- ========== FOOTER ========== -->
+<footer class="pet-footer">
+    <div class="container mx-auto px-6" style="max-width:1200px;">
+
+        <!-- Links Grid -->
+        <div class="grid md:grid-cols-2 lg:grid-cols-5 gap-10 mb-14">
+            <div>
+                <div class="pet-footer-logo mb-5">Pak edu<span style="color:#f59e0b;">Toll</span></div>
+                <ul class="space-y-3 text-sm">
+                    <li><a href="#">About Our Vision</a></li>
+                    <li><a href="#">Leadership</a></li>
+                    <li><a href="#">Careers</a></li>
+                    <li><a href="#">Course Catalog</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="pet-footer-heading">Programs</h4>
+                <ul class="space-y-3 text-sm">
+                    <li><a href="#">Professional Certificates</a></li>
+                    <li><a href="#">MasterTrack® Degrees</a></li>
+                    <li><a href="#">University Degrees</a></li>
+                    <li><a href="#">Enterprise Solutions</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="pet-footer-heading">Partners</h4>
+                <ul class="space-y-3 text-sm">
+                    <li><a href="#">For Government</a></li>
+                    <li><a href="#">For Campus</a></li>
+                    <li><a href="#">Become a Partner</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="pet-footer-heading">Support</h4>
+                <ul class="space-y-3 text-sm">
+                    <li><a href="#">Help Center</a></li>
+                    <li><a href="#">Contact Us</a></li>
+                    <li><a href="#">Accessibility</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="pet-footer-heading">Resources</h4>
+                <ul class="space-y-3 text-sm">
+                    <li><a href="#">Beta Testers</a></li>
+                    <li><a href="#">Tech Blog</a></li>
+                    <li><a href="#">Learner Stories</a></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- ---- Trilingual Disclaimer Section ---- -->
+        <div style="border-top:1px solid rgba(255,255,255,0.07); padding-top:48px; padding-bottom:48px;">
+            <!-- Header -->
+            <div class="text-center mb-10">
+                <h4 style="font-size:0.65rem; font-weight:700; text-transform:uppercase; letter-spacing:0.25em; color:#64748b;">
+                    Legal Compliance &amp; Code of Ethics
+                </h4>
+                <div style="height:2px; width:48px; background:#0056d2; margin:10px auto 0; border-radius:9999px;"></div>
+            </div>
+
+            <div class="grid lg:grid-cols-3 gap-8">
+
+                <!-- English -->
+                <div>
+                    <div class="flex items-center gap-2 mb-4">
+                        <span style="width:6px;height:6px;border-radius:50%;background:#3b82f6;display:inline-block;"></span>
+                        <span style="font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#60a5fa;">English Terms</span>
+                    </div>
+                    <div class="pet-disclaimer-card">
+                        <p style="font-style:italic;color:#64748b;margin-bottom:12px;">"Empowering Education through Integrity"</p>
+                        <p>
+                            <b>Academic Integrity:</b> All users (Reg. No: A430007) must adhere to the Honor Code. Unauthorized use of AI or external assistance in assessments is strictly prohibited.<br><br>
+                            <b>Liability:</b> Pak eduToll and Instructor Attique Rafeeq are not responsible for user-uploaded content accuracy or technical downtime beyond their control.<br><br>
+                            <b>Certificates:</b> Digital points and leaderboard ranks are motivational tools and do not constitute formal certification without institutional verification.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Urdu -->
+                <div dir="rtl">
+                    <div class="flex items-center justify-end gap-2 mb-4">
+                        <span style="font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#4ade80;">اردو قانونی شرائط</span>
+                        <span style="width:6px;height:6px;border-radius:50%;background:#22c55e;display:inline-block;"></span>
+                    </div>
+                    <div class="pet-disclaimer-card">
+                        <p style="font-style:italic;color:#64748b;margin-bottom:12px;font-size:0.8rem;">"دیانتداری کے ذریعے تعلیمی ترقی"</p>
+                        <p style="font-size:0.78rem;line-height:1.9;color:#94a3b8;">
+                            <b style="color:#cbd5e1;">تعلیمی اخلاقیات:</b> پاک ایڈو ٹول کے تمام صارفین تعلیمی سالمیت برقرار رکھنے کے پابند ہیں۔ کوئز میں نقل یا غیر قانونی امداد اکاؤنٹ کی معطلی کا باعث بن سکتی ہے۔<br><br>
+                            <b style="color:#cbd5e1;">ذمہ داری:</b> پلیٹ فارم اور انسٹرکٹر عتیق رفیق بیرونی مواد کی درستگی یا فنی خرابی کے ذمہ دار نہیں ہیں۔<br><br>
+                            <b style="color:#cbd5e1;">تصدیق:</b> پوائنٹس اور رینکنگ صرف حوصلہ افزائی کے لیے ہیں اور باقاعدہ تصدیق کے بغیر سرکاری ڈگری کا درجہ نہیں رکھتے۔
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Sindhi -->
+                <div dir="rtl">
+                    <div class="flex items-center justify-end gap-2 mb-4">
+                        <span style="font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#fb923c;">سنڌي قانوني شرطون</span>
+                        <span style="width:6px;height:6px;border-radius:50%;background:#f97316;display:inline-block;"></span>
+                    </div>
+                    <div class="pet-disclaimer-card">
+                        <p style="font-style:italic;color:#64748b;margin-bottom:12px;font-size:0.8rem;">"ديانتداري سان تعليمي واڌارو"</p>
+                        <p style="font-size:0.78rem;line-height:1.9;color:#94a3b8;">
+                            <b style="color:#cbd5e1;">تعليمي اخلاقيات:</b> پاڪ ايڊو ٽول جا سڀ شاگرد تعليمي ايمانداري برقرار رکڻ جا پابند آهن۔ ڪوئز دوران AI يا ٻاهرين مدد جو استعمال سخت منع آهي۔<br><br>
+                            <b style="color:#cbd5e1;">ذميواري:</b> پليٽ فارم ۽ انسٽرڪٽر ڪنهن به فني خرابي يا مواد جي غلطي جا ذميوار نه هوندا۔<br><br>
+                            <b style="color:#cbd5e1;">سند جي حيثيت:</b> ليڊر بورڊ جا پوائنٽس صرف حوصلي افزائي لاءِ آهن ۽ سرڪاري تصديق کان سواءِ سند جي حيثيت نٿا رکن۔
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Social + App Stores -->
+        <div class="flex flex-col md:flex-row justify-between items-center py-8 gap-5" style="border-top:1px solid rgba(255,255,255,0.07);">
+            <div class="flex gap-3">
+                <a href="#" class="pet-social-btn"><i class="fab fa-facebook"></i></a>
+                <a href="#" class="pet-social-btn"><i class="fab fa-linkedin"></i></a>
+                <a href="#" class="pet-social-btn"><i class="fab fa-youtube"></i></a>
+                <a href="#" class="pet-social-btn"><i class="fab fa-instagram"></i></a>
+                <a href="#" class="pet-social-btn"><i class="fab fa-twitter"></i></a>
+            </div>
+            <div class="flex gap-3">
+                <a href="#" class="flex items-center gap-3 px-4 py-2.5 rounded-xl border transition-colors" style="background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.1);" onmouseover="this.style.background='rgba(255,255,255,0.09)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
+                    <i class="fab fa-apple text-xl text-white"></i>
+                    <div><p style="font-size:0.6rem;color:#64748b;">Download on</p><p class="text-xs font-bold text-white">App Store</p></div>
+                </a>
+                <a href="#" class="flex items-center gap-3 px-4 py-2.5 rounded-xl border transition-colors" style="background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.1);" onmouseover="this.style.background='rgba(255,255,255,0.09)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
+                    <i class="fab fa-google-play text-lg text-white"></i>
+                    <div><p style="font-size:0.6rem;color:#64748b;">Get it on</p><p class="text-xs font-bold text-white">Google Play</p></div>
+                </a>
+            </div>
+        </div>
+
+        <!-- Bottom Bar -->
+        <div class="text-center pt-6" style="border-top:1px solid rgba(255,255,255,0.07);">
+            <div class="flex justify-center items-center gap-3 mb-3">
+                <span class="pet-footer-logo text-base">Pak edu<span style="color:#f59e0b;">Toll</span></span>
+                <span style="width:1px;height:14px;background:rgba(255,255,255,0.15);display:inline-block;"></span>
+                <span style="font-size:0.6rem;font-weight:700;color:#22c55e;border:1px solid rgba(34,197,94,0.3);padding:2px 8px;border-radius:9999px;text-transform:uppercase;letter-spacing:0.05em;">HEC Certified</span>
+            </div>
+            <p style="font-size:0.72rem;color:#475569;">© 2026 Pak eduToll Inc. All rights reserved.</p>
+            <p style="font-size:0.65rem;color:#334155;margin-top:6px;letter-spacing:0.03em;">In Collaboration with PITB &amp; Digital Pakistan Initiative</p>
+        </div>
+
+    </div>
+</footer>
+
+<!-- ========== SCRIPTS ========== -->
+<script>
+    const API_BASE = 'http://localhost:5001';
+    const token = localStorage.getItem('token');
+    const user  = JSON.parse(localStorage.getItem('user') || '{}');
+
+    let enrolledCourseIds = [];
+    let moduleProgress    = {};
+    let isEnrolled        = false;
+    let currentCourse     = null;
+    let currentCourseId   = null;
+    let refreshModuleTree = null;
+
+    // Redirect if not logged in
+    if (!token) window.location.href = 'login.html';
+
+    // Populate user info
+    if (user.name) {
+        document.getElementById('welcomeName').textContent = user.name.split(' ')[0];
+        document.getElementById('userName').textContent    = user.name;
+        document.getElementById('sidebarName').textContent = user.name;
+        const initial = user.name.charAt(0).toUpperCase();
+        document.getElementById('userAvatar').textContent  = initial;
+        document.getElementById('sidebarAvatar').textContent = initial;
+    }
+
+    // ---- Sidebar ----
+    window.toggleSidebar = function() {
+        const sidebar = document.getElementById('sidebarMenu');
+        const overlay = document.getElementById('sidebarOverlay');
+        sidebar.classList.toggle('open');
+        overlay.classList.toggle('hidden');
+    };
+
+    window.showSection = function(sectionName, element) {
+        document.querySelectorAll('.pet-sidebar-link').forEach(l => l.classList.remove('active'));
+        if (element) element.classList.add('active');
+        if (window.innerWidth < 1024) toggleSidebar();
+        console.log('Switching to section:', sectionName);
+    };
+
+    window.addEventListener('resize', () => {
+        if (window.innerWidth >= 1024) {
+            document.getElementById('sidebarMenu').classList.remove('open');
+            document.getElementById('sidebarOverlay').classList.add('hidden');
+        }
+    });
+
+    // ---- Dark Mode ----
+    window.toggleDarkMode = function() {
+        document.documentElement.classList.toggle('dark');
+        const isDark = document.documentElement.classList.contains('dark');
+        document.getElementById('darkIcon').textContent = isDark ? '☀️' : '🌙';
+        localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    };
+    if (localStorage.getItem('theme') === 'dark') {
+        document.documentElement.classList.add('dark');
+        document.getElementById('darkIcon').textContent = '☀️';
+    }
+
+    // ---- Category Filter ----
+    window.filterCourses = function(category, btn) {
+        document.querySelectorAll('.pet-chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        console.log('Filtering courses for:', category);
+    };
+
+    // ---- Search ----
+    window.handleSearch = function(val) {
+        const dropdown = document.getElementById('searchResultsDropdown');
+        if (!val.trim()) { dropdown.classList.add('hidden'); return; }
+        dropdown.classList.remove('hidden');
+        dropdown.innerHTML = `<div class="p-3 text-sm text-gray-500">Searching for "<strong>${val}</strong>"…</div>`;
+    };
+
+    // ---- Load Published Courses ----
+    async function loadPublishedCourses() {
+        try {
+            const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+            const res  = await fetch(`${API_BASE}/api/courses`, { headers });
+            const data = await res.json();
+            const courses = Array.isArray(data) ? data : (data.courses || data.data || []);
+
+            if (user.role === 'student') {
+                try {
+                    const er = await fetch(`${API_BASE}/api/students/enrollments`, { headers: { 'Authorization': `Bearer ${token}` } });
+                    const ed = await er.json();
+                    enrolledCourseIds = (ed.enrollments || []).map(e => e.courseId?._id || e.courseId);
+                    document.getElementById('enrolledCount').textContent = enrolledCourseIds.length;
+                } catch(e) {}
+                try {
+                    const pr = await fetch(`${API_BASE}/api/students/progress`, { headers: { 'Authorization': `Bearer ${token}` } });
+                    const pd = await pr.json();
+                    document.getElementById('totalPoints').textContent = pd.points || user.points || 0;
+                } catch(e) {}
+            }
+
+            renderCourses(courses);
+        } catch (err) {
+            console.error('Failed to load courses:', err);
+        }
+    }
+
+    function renderCourses(courses) {
+        const container = document.getElementById('coursesContainer');
+        if (!courses.length) {
+            container.innerHTML = '<p class="col-span-4 text-center text-gray-400 py-12">No courses published yet.</p>';
+            return;
+        }
+        const gradients = ['#eff6ff','#f5f3ff','#f0fdf4','#fffbeb','#fdf2f8'];
+        const emojis    = ['💻','🛡️','🤖','📱','🎨','📊','☁️','📈','📣'];
+        container.innerHTML = courses.map((c, i) => {
+            const enrolled  = enrolledCourseIds.includes(c._id);
+            const bg        = gradients[i % gradients.length];
+            const emoji     = emojis[i % emojis.length];
+            const priceText = c.price === 0 ? '<span class="pet-badge pet-badge-green">Free</span>' : `<span class="font-bold text-gray-900">PKR ${c.price}</span>`;
+            return `
+            <div class="pet-course-card" onclick="openCourseModal('${c._id}')">
+                <div class="h-36 flex items-center justify-center text-4xl" style="background:${bg};">${emoji}</div>
+                <div class="p-4">
+                    <div class="flex items-start justify-between gap-2 mb-1">
+                        <h3 class="text-sm font-semibold text-gray-800 leading-tight">${escapeHtml(c.title)}</h3>
+                        ${enrolled ? '<span class="pet-badge pet-badge-blue shrink-0">Enrolled</span>' : ''}
+                    </div>
+                    <p class="pet-text-xs text-gray-400 mb-3">${escapeHtml(c.instructor?.name || 'Pak eduToll')}</p>
+                    <div class="flex items-center justify-between">
+                        ${priceText}
+                        <button class="pet-btn pet-btn-primary pet-btn-sm" onclick="event.stopPropagation(); openCourseModal('${c._id}')">
+                            ${enrolled ? 'Continue' : 'View'}
+                        </button>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    // ---- Course Modal ----
+    function getLessonDuration(lesson) {
+        if (lesson.duration) return lesson.duration;
+        if (lesson.videoUrl) return 10;
+        if (lesson.quiz && lesson.quiz.length) return lesson.quiz.length * 2;
+        return 5;
+    }
+
+    function isModuleUnlocked(mIdx, modules) {
+        if (mIdx === 0) return true;
+        return moduleProgress[mIdx - 1]?.passed === true;
+    }
+
+    async function ensureEnrollment(courseId) {
+        try {
+            await fetch(`${API_BASE}/api/payments/create-order`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ courseId, paymentMethod: 'free' })
+            });
+        } catch(e) {}
+    }
+
+    async function refreshCourseData() {
+        if (currentCourseId) {
+            await ensureEnrollment(currentCourseId);
+            await openCourseModal(currentCourseId);
+        }
+    }
+
+    async function openCourseModal(courseId) {
+        currentCourseId = courseId;
+        try {
+            if (enrolledCourseIds.includes(courseId)) await ensureEnrollment(courseId);
+            const res  = await fetch(`${API_BASE}/api/courses/${courseId}`, { headers: { 'Authorization': `Bearer ${token}` } });
+            const data = await res.json();
+            const course    = data.data;
+            const hasAccess = data.hasAccess;
+            isEnrolled      = hasAccess;
+            currentCourse   = course;
+
+            document.getElementById('modalCourseTitle').textContent = course.title;
+            const contentEl = document.getElementById('modalCourseContent');
+
+            if (!course.modules?.length) {
+                contentEl.innerHTML = '<p class="text-gray-400 text-sm">No modules yet.</p>';
+            } else {
+                let html = '';
+                for (let mIdx = 0; mIdx < course.modules.length; mIdx++) {
+                    const mod      = course.modules[mIdx];
+                    const unlocked = !isEnrolled ? false : isModuleUnlocked(mIdx, course.modules);
+                    const lockIcon = (!unlocked && isEnrolled) ? '<i class="fas fa-lock text-gray-400 ml-2 text-xs"></i>' : '';
+                    html += `
+                    <div class="border border-gray-100 rounded-xl overflow-hidden">
+                        <div class="module-header bg-gray-50 px-4 py-3 flex justify-between items-center" onclick="toggleModule(this)">
+                            <div>
+                                <p class="font-semibold text-sm text-gray-800">📁 ${escapeHtml(mod.title)} ${lockIcon}</p>
+                                <p class="text-xs text-gray-400 mt-0.5">${mod.lessons.length} items · ${mod.lessons.reduce((s,l)=>s+getLessonDuration(l),0)} min</p>
+                            </div>
+                            <i class="fas fa-chevron-down text-gray-400 text-sm"></i>
+                        </div>
+                        <div class="collapsible-content ${(isEnrolled && unlocked) ? 'open' : ''} border-t border-gray-50">
+                            <div class="p-2 space-y-0.5">`;
+                    if (mod.lessons.length) {
+                        mod.lessons.forEach((lesson, lIdx) => {
+                            let icon = '<i class="fas fa-play-circle text-blue-500"></i>';
+                            let type = 'Video';
+                            if (lesson.quiz?.length)        { icon = '<i class="fas fa-question-circle text-purple-500"></i>'; type = 'Quiz'; }
+                            else if (lesson.notes && !lesson.videoUrl) { icon = '<i class="fas fa-book-open text-green-500"></i>'; type = 'Reading'; }
+                            const done  = moduleProgress[mIdx]?.lessonsCompleted?.has(lIdx) || moduleProgress[mIdx]?.passed;
+                            const check = done ? '<i class="fas fa-check-circle text-green-500 text-xs"></i>' : '';
+                            html += `
+                            <div class="lesson-item flex items-center justify-between px-3 py-2 rounded-lg hover:bg-gray-50 ${(!unlocked && isEnrolled) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}"
+                                 data-module-index="${mIdx}" data-lesson-index="${lIdx}" data-unlocked="${unlocked}">
+                                <div class="flex items-center gap-2">
+                                    <span class="item-icon">${icon}</span>
+                                    <span class="text-sm text-gray-700">${escapeHtml(lesson.title)} ${check}</span>
+                                    ${lesson.quiz?.length ? `<span class="pet-badge pet-badge-purple">${lesson.quiz.length} Qs</span>` : ''}
+                                </div>
+                                <span class="duration-text">${type} · ${getLessonDuration(lesson)} min</span>
+                            </div>`;
+                        });
+                    } else {
+                        html += '<p class="text-xs text-gray-400 px-3 py-2">No lessons yet.</p>';
+                    }
+                    html += `</div></div></div>`;
+                }
+                contentEl.innerHTML = html;
+            }
+
+            if (course.finalExam?.length && isEnrolled) {
+                const el = document.createElement('div');
+                el.className = 'mt-3 p-4 bg-amber-50 border border-amber-100 rounded-xl text-sm font-medium text-amber-800';
+                el.innerHTML = `📝 Final Exam: ${course.finalExam.length} questions`;
+                contentEl.appendChild(el);
+            }
+
+            const btnEl = document.getElementById('modalEnrollButton');
+            const totalMods    = course.modules?.length || 0;
+            const completedMods = Object.values(moduleProgress).filter(m => m.passed).length;
+
+            if (isEnrolled && totalMods > 0 && completedMods === totalMods) {
+                btnEl.innerHTML = `
+                <div class="bg-green-50 border border-green-100 rounded-xl p-4">
+                    <p class="text-green-700 font-semibold text-sm mb-3">🎉 Course Completed!</p>
+                    <button onclick="downloadCertificate()" class="pet-btn pet-btn-primary">Download Certificate</button>
+                </div>`;
+            } else if (!isEnrolled && user.role === 'student') {
+                btnEl.innerHTML = `
+                <button onclick="initiatePayment('${course._id}','${course.title}',${course.price})"
+                        class="pet-btn pet-btn-primary pet-btn-lg">
+                    ${course.price === 0 ? 'Enroll for Free' : `Enroll — PKR ${course.price}`}
+                </button>`;
+            } else {
+                btnEl.innerHTML = '';
+            }
+
+            document.querySelectorAll('.lesson-item').forEach(el => {
+                const unlocked = el.dataset.unlocked === 'true';
+                if (unlocked && isEnrolled) {
+                    el.addEventListener('click', () => {
+                        const mIdx = parseInt(el.dataset.moduleIndex);
+                        const lIdx = parseInt(el.dataset.lessonIndex);
+                        const lesson = course.modules[mIdx]?.lessons[lIdx];
+                        if (lesson) showLessonContent(lesson, mIdx, lIdx, course.modules, course.modules.length, () => openCourseModal(courseId));
+                    });
+                } else if (isEnrolled && !unlocked) {
+                    el.addEventListener('click', () => alert('Complete the previous module first.'));
+                } else {
+                    el.addEventListener('click', () => alert('Enroll to access this content.'));
+                }
+            });
+
+            document.getElementById('courseModal').classList.remove('hidden');
+            refreshModuleTree = () => openCourseModal(courseId);
+        } catch(err) {
+            console.error(err);
+            alert('Error loading course details.');
+        }
+    }
+
+    function toggleModule(header) {
+        const content = header.nextElementSibling;
+        content.classList.toggle('open');
+        const icon = header.querySelector('i.fa-chevron-down, i.fa-chevron-up');
+        if (icon) { icon.classList.toggle('fa-chevron-down'); icon.classList.toggle('fa-chevron-up'); }
+    }
+
+    async function initiatePayment(courseId, courseTitle, amount) {
+        if (amount === 0) {
+            try {
+                const res  = await fetch(`${API_BASE}/api/payments/create-order`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ courseId, paymentMethod: 'free' })
+                });
+                const data = await res.json();
+                if (data.success && data.free) {
+                    alert(`✅ Enrolled in "${courseTitle}" for free!`);
+                    loadPublishedCourses();
+                    closeModal();
+                } else alert('Enrollment failed: ' + (data.error || 'Unknown error'));
+            } catch(err) { alert('Error: ' + err.message); }
+            return;
+        }
+        const method = confirm('Pay with EasyPaisa? Click Cancel for JazzCash.') ? 'easypaisa' : 'jazzcash';
+        try {
+            const res  = await fetch(`${API_BASE}/api/payments/create-order`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ courseId, paymentMethod: method })
+            });
+            const data = await res.json();
+            if (data.success) window.location.href = data.paymentUrl;
+            else alert('Payment failed: ' + data.error);
+        } catch(err) { alert('Payment error: ' + err.message); }
+    }
+
+    function closeModal() { document.getElementById('courseModal').classList.add('hidden'); }
+    function toggleProfileMenu() {}
+    function logout() { localStorage.clear(); window.location.href = 'login.html'; }
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    // ---- Recommendations ----
+    function loadRecommendations() {
+        const courses = [
+            { title:'Advanced Network Security', cat:'Cybersecurity', match:'98%', emoji:'🛡️', bg:'#f5f3ff' },
+            { title:'React Native Masterclass',  cat:'React.js',      match:'95%', emoji:'📱', bg:'#eff6ff' },
+            { title:'AI Ethics & Privacy',       cat:'AI Ethics',     match:'90%', emoji:'🤖', bg:'#f0fdf4' }
+        ];
+        const grid = document.getElementById('recommendationsGrid');
+        if (!grid) return;
+        grid.innerHTML = courses.map(c => `
+        <div class="pet-card" style="cursor:pointer;">
+            <div class="h-28 rounded-lg flex items-center justify-center text-4xl mb-4" style="background:${c.bg};">${c.emoji}</div>
+            <div class="flex items-start justify-between gap-2 mb-1">
+                <h3 class="text-sm font-semibold text-gray-800">${c.title}</h3>
+                <span class="pet-badge pet-badge-blue shrink-0">${c.match}</span>
+            </div>
+            <p class="pet-text-xs text-gray-400">${c.cat}</p>
+            <button class="pet-btn pet-btn-outline pet-btn-sm mt-4">Learn More</button>
+        </div>`).join('');
+    }
+
+    // ---- Community Feed ----
+    let posts = [
+        { user:'Munesh',  query:'Node.js 404 Error — help please!', time:'2m ago', color:'#0056d2' },
+        { user:'Teerath', query:'Who wants to collaborate on the InfoSec project?', time:'1h ago', color:'#7c3aed' },
+        { user:'Sana',    query:'React Native navigation is so smooth! 😍', time:'3h ago', color:'#16a34a' },
+        { user:'Ali',     query:'How to use MongoDB with Replit?', time:'5h ago', color:'#d97706' },
+        { user:'Attique', query:"Submission deadline is tomorrow — don't forget!", time:'Yesterday', color:'#dc2626' }
+    ];
+    let showAll = false;
+
+    function renderPosts() {
+        const container = document.getElementById('communityContainer');
+        const btn = document.getElementById('showAllBtn');
+        const visible = showAll ? posts : posts.slice(0, 3);
+        container.innerHTML = visible.map(p => `
+        <div class="flex items-start gap-3 py-3">
+            <div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0" style="background:${p.color};">
+                ${p.user.charAt(0)}
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="text-sm font-semibold text-gray-800">${p.user}</p>
+                <p class="text-sm text-gray-600 mt-0.5 leading-relaxed">${p.query}</p>
+                <div class="flex items-center gap-4 mt-1.5">
+                    <span class="pet-text-xs text-gray-400">${p.time}</span>
+                    <button class="pet-text-xs font-semibold" style="color:#0056d2;">Reply</button>
+                </div>
+            </div>
+        </div>`).join('');
+        if (posts.length > 3) {
+            btn.classList.remove('hidden');
+            btn.textContent = showAll ? 'Show Less' : `View More (${posts.length - 3} more)`;
+        }
+    }
+
+    window.addPost = function() {
+        const input = document.getElementById('postInput');
+        const text  = input.value.trim();
+        if (!text) return;
+        posts.unshift({ user: user.name?.split(' ')[0] || 'You', query: text, time: 'Just now', color: '#0056d2' });
+        input.value = '';
+        renderPosts();
+    };
+
+    window.toggleFeeds = function() { showAll = !showAll; renderPosts(); };
+
+    // ---- Achievement ----
+    window.showRecentAchievement = function(quizName, instructor, points) {
+        const bar  = document.getElementById('achievementBar');
+        const text = document.getElementById('achievementText');
+        if (bar && text) {
+            text.innerHTML = `You earned <b>${points} points</b> for passing <u>${quizName}</u> by ${instructor}!`;
+            bar.classList.remove('hidden');
+            setTimeout(closeAchievement, 15000);
+        }
+    };
+    window.closeAchievement = function() { document.getElementById('achievementBar')?.classList.add('hidden'); };
+
+    // ---- Init ----
+    document.addEventListener('DOMContentLoaded', () => {
+        loadPublishedCourses();
+        loadRecommendations();
+        renderPosts();
+    });
+</script>
+</body>
+</html>

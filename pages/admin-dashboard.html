@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard — Pak eduToll</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css">
+    <style>
+        .tab-btn { padding:10px 20px; font-size:0.875rem; font-weight:600; color:#6b7280; border-bottom:2px solid transparent; background:transparent; cursor:pointer; white-space:nowrap; transition:color 0.15s,border-color 0.15s; }
+        .tab-btn.active { color:#0056d2; border-bottom-color:#0056d2; }
+        .tab-btn:hover:not(.active) { color:#374151; }
+    </style>
+</head>
+<body class="bg-gray-50" style="font-family:'Inter',sans-serif;">
+
+<!-- ========== STICKY HEADER ========== -->
+<header class="pet-header" style="position:fixed; width:100%; top:0; left:0; z-index:100;">
+    <div class="w-full px-6 flex items-center justify-between h-full">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white text-sm" style="background:#0056d2;">
+                <i class="fas fa-crown text-xs"></i>
+            </div>
+            <span class="pet-logo-text">Pak edu<span class="pet-logo-dot">Toll</span> <span class="text-sm font-medium text-gray-400 ml-1">Admin</span></span>
+        </div>
+        <div class="flex items-center gap-4">
+            <span class="text-sm font-medium text-gray-600" id="adminName"></span>
+            <button onclick="logout()" class="pet-btn pet-btn-danger pet-btn-sm">
+                <i class="fas fa-sign-out-alt text-xs"></i> Logout
+            </button>
+        </div>
+    </div>
+</header>
+
+<!-- ========== MAIN CONTENT ========== -->
+<main class="pt-16 min-h-screen">
+<div class="max-w-7xl mx-auto px-4 md:px-6 py-8">
+
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+        <div class="pet-stat-card">
+            <div class="pet-stat-icon" style="background:#eff6ff;">
+                <i class="fas fa-book text-sm" style="color:#0056d2;"></i>
+            </div>
+            <div>
+                <div class="pet-stat-value" id="totalCourses">0</div>
+                <div class="pet-stat-label">Published</div>
+            </div>
+        </div>
+        <div class="pet-stat-card">
+            <div class="pet-stat-icon" style="background:#f0fdf4;">
+                <i class="fas fa-users text-sm" style="color:#16a34a;"></i>
+            </div>
+            <div>
+                <div class="pet-stat-value" id="totalStudents">0</div>
+                <div class="pet-stat-label">Students</div>
+            </div>
+        </div>
+        <div class="pet-stat-card">
+            <div class="pet-stat-icon" style="background:#f5f3ff;">
+                <i class="fas fa-chalkboard text-sm" style="color:#7c3aed;"></i>
+            </div>
+            <div>
+                <div class="pet-stat-value" id="totalInstructors">0</div>
+                <div class="pet-stat-label">Instructors</div>
+            </div>
+        </div>
+        <div class="pet-stat-card">
+            <div class="pet-stat-icon" style="background:#fffbeb;">
+                <i class="fas fa-coins text-sm" style="color:#d97706;"></i>
+            </div>
+            <div>
+                <div class="pet-stat-value text-base" id="totalRevenue">PKR 0</div>
+                <div class="pet-stat-label">Revenue</div>
+            </div>
+        </div>
+        <div class="pet-stat-card">
+            <div class="pet-stat-icon" style="background:#fdf2f8;">
+                <i class="fas fa-graduation-cap text-sm" style="color:#be185d;"></i>
+            </div>
+            <div>
+                <div class="pet-stat-value" id="totalEnrollments">0</div>
+                <div class="pet-stat-label">Enrollments</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs Panel -->
+    <div class="bg-white border border-gray-200 rounded-2xl overflow-hidden mb-10">
+        <div style="border-bottom:1px solid #e5e7eb; overflow-x:auto;">
+            <div class="flex" style="min-width:max-content;">
+                <button onclick="showTab('instructors')" id="tabInstructorsBtn" class="tab-btn active">
+                    Instructors (<span id="pendingInstructorsCount">0</span> pending)
+                </button>
+                <button onclick="showTab('students')" id="tabStudentsBtn" class="tab-btn">Students</button>
+                <button onclick="showTab('courses')" id="tabCoursesBtn" class="tab-btn">
+                    Pending Courses (<span id="pendingCoursesCount">0</span>)
+                </button>
+                <button onclick="showTab('published')" id="tabPublishedBtn" class="tab-btn">Published</button>
+                <button onclick="showTab('transactions')" id="tabTransactionsBtn" class="tab-btn">Transactions</button>
+                <button onclick="showTab('enrollments')" id="tabEnrollmentsBtn" class="tab-btn">Enrollments</button>
+            </div>
+        </div>
+
+        <!-- Instructors Tab -->
+        <div id="instructorsTab" class="p-6">
+            <div class="mb-6">
+                <h3 class="text-base font-semibold text-gray-800 mb-3">Approved Instructors</h3>
+                <div id="instructorsList" class="space-y-3"></div>
+            </div>
+            <div>
+                <h3 class="text-base font-semibold text-gray-800 mb-3">Pending Approvals</h3>
+                <div id="pendingInstructorsList" class="space-y-3"></div>
+            </div>
+        </div>
+
+        <!-- Students Tab -->
+        <div id="studentsTab" class="p-6 hidden">
+            <h3 class="text-base font-semibold text-gray-800 mb-3">All Students</h3>
+            <div id="studentsList" class="space-y-3"></div>
+        </div>
+
+        <!-- Pending Courses Tab -->
+        <div id="coursesTab" class="p-6 hidden">
+            <div id="pendingCoursesList" class="space-y-3"></div>
+        </div>
+
+        <!-- Published Tab -->
+        <div id="publishedTab" class="p-6 hidden">
+            <div id="publishedCoursesList" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- Transactions Tab -->
+        <div id="transactionsTab" class="p-6 hidden overflow-x-auto">
+            <table class="w-full text-sm" style="min-width:700px;">
+                <thead>
+                    <tr style="border-bottom:2px solid #e5e7eb;">
+                        <th class="text-left pb-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Course</th>
+                        <th class="text-left pb-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Student</th>
+                        <th class="text-left pb-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Instructor</th>
+                        <th class="text-right pb-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Amount</th>
+                        <th class="text-right pb-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Admin Cut</th>
+                        <th class="text-right pb-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Inst. Cut</th>
+                        <th class="text-left pb-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Date</th>
+                    </tr>
+                </thead>
+                <tbody id="transactionsList"></tbody>
+            </table>
+        </div>
+
+        <!-- Enrollments Tab -->
+        <div id="enrollmentsTab" class="p-6 hidden overflow-x-auto">
+            <table class="w-full text-sm" style="min-width:500px;">
+                <thead>
+                    <tr style="border-bottom:2px solid #e5e7eb;">
+                        <th class="text-left pb-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Course</th>
+                        <th class="text-left pb-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Student</th>
+                        <th class="text-left pb-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Date</th>
+                        <th class="text-left pb-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="enrollmentsList"></tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+</main>
+
+<!-- ========== MODALS ========== -->
+
+<!-- Course Details Modal -->
+<div id="courseDetailsModal" class="hidden fixed inset-0 z-50 overflow-y-auto" style="background:rgba(0,0,0,0.45);">
+    <div class="min-h-screen flex items-start justify-center py-10 px-4">
+        <div class="pet-modal pet-modal-lg w-full">
+            <div class="flex items-center justify-between mb-5">
+                <h2 class="text-lg font-bold text-gray-900" id="detailsCourseTitle"></h2>
+                <button onclick="closeDetailsModal()" class="pet-icon-btn text-gray-400 text-xl">&times;</button>
+            </div>
+            <div id="courseDetailsContent" class="space-y-3 max-h-[60vh] overflow-y-auto pr-1"></div>
+            <div class="mt-5 text-right">
+                <button onclick="closeDetailsModal()" class="pet-btn" style="background:#f3f4f6;color:#374151;">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Course Modal -->
+<div id="editCourseModal" class="hidden fixed inset-0 z-50 flex items-center justify-center px-4" style="background:rgba(0,0,0,0.45);">
+    <div class="pet-modal w-full max-w-md">
+        <div class="flex items-center justify-between mb-5">
+            <h2 class="text-lg font-bold text-gray-900">Update Course</h2>
+            <button onclick="closeEditModal()" class="pet-icon-btn text-gray-400 text-xl">&times;</button>
+        </div>
+        <input type="hidden" id="editCourseId">
+        <div class="space-y-4">
+            <div>
+                <label class="pet-label">Title</label>
+                <input type="text" id="editTitle" class="pet-input">
+            </div>
+            <div>
+                <label class="pet-label">Description</label>
+                <textarea id="editDesc" class="pet-input" rows="3" style="resize:vertical;"></textarea>
+            </div>
+            <div>
+                <label class="pet-label">Price (PKR)</label>
+                <input type="number" id="editPrice" class="pet-input">
+            </div>
+            <div>
+                <label class="pet-label">Status</label>
+                <select id="editStatus" class="pet-select">
+                    <option value="pending">Pending</option>
+                    <option value="published">Published</option>
+                    <option value="rejected">Rejected</option>
+                </select>
+            </div>
+        </div>
+        <div class="flex gap-3 mt-6">
+            <button onclick="updateCourse()" class="pet-btn pet-btn-primary flex-1">Save Changes</button>
+            <button onclick="closeEditModal()" class="pet-btn flex-1" style="background:#f3f4f6;color:#374151;">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- ========== FOOTER ========== -->
+<footer class="pet-footer">
+    <div class="container mx-auto px-6" style="max-width:1200px;">
+        <div class="grid md:grid-cols-2 lg:grid-cols-5 gap-10 mb-14">
+            <div>
+                <div class="pet-footer-logo mb-5">Pak edu<span style="color:#f59e0b;">Toll</span></div>
+                <ul class="space-y-3 text-sm">
+                    <li><a href="#">About Our Vision</a></li>
+                    <li><a href="#">Leadership</a></li>
+                    <li><a href="#">Careers</a></li>
+                    <li><a href="#">Course Catalog</a></li>
+                </ul>
+            </div>
+            <div><h4 class="pet-footer-heading">Programs</h4>
+                <ul class="space-y-3 text-sm">
+                    <li><a href="#">Professional Certificates</a></li>
+                    <li><a href="#">MasterTrack® Degrees</a></li>
+                    <li><a href="#">University Degrees</a></li>
+                    <li><a href="#">Enterprise Solutions</a></li>
+                </ul>
+            </div>
+            <div><h4 class="pet-footer-heading">Partners</h4>
+                <ul class="space-y-3 text-sm">
+                    <li><a href="#">For Government</a></li>
+                    <li><a href="#">For Campus</a></li>
+                    <li><a href="#">Become a Partner</a></li>
+                </ul>
+            </div>
+            <div><h4 class="pet-footer-heading">Support</h4>
+                <ul class="space-y-3 text-sm">
+                    <li><a href="#">Help Center</a></li>
+                    <li><a href="#">Contact Us</a></li>
+                    <li><a href="#">Accessibility</a></li>
+                </ul>
+            </div>
+            <div><h4 class="pet-footer-heading">Resources</h4>
+                <ul class="space-y-3 text-sm">
+                    <li><a href="#">Tech Blog</a></li>
+                    <li><a href="#">Learner Stories</a></li>
+                    <li><a href="#">Beta Testers</a></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Trilingual Disclaimers -->
+        <div style="border-top:1px solid rgba(255,255,255,0.07);padding-top:48px;padding-bottom:48px;">
+            <div class="text-center mb-10">
+                <h4 style="font-size:0.65rem;font-weight:700;text-transform:uppercase;letter-spacing:0.25em;color:#64748b;">Legal Compliance &amp; Code of Ethics</h4>
+                <div style="height:2px;width:48px;background:#0056d2;margin:10px auto 0;border-radius:9999px;"></div>
+            </div>
+            <div class="grid lg:grid-cols-3 gap-8">
+                <div>
+                    <div class="flex items-center gap-2 mb-4">
+                        <span style="width:6px;height:6px;border-radius:50%;background:#3b82f6;display:inline-block;"></span>
+                        <span style="font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#60a5fa;">English Terms</span>
+                    </div>
+                    <div class="pet-disclaimer-card">
+                        <p style="font-style:italic;color:#64748b;margin-bottom:12px;">"Empowering Education through Integrity"</p>
+                        <p>
+                            <b>Academic Integrity:</b> All users (Reg. No: A430007) must adhere to the Honor Code. Unauthorized use of AI or external assistance in assessments is strictly prohibited.<br><br>
+                            <b>Liability:</b> Pak eduToll and Instructor Attique Rafeeq are not responsible for user-uploaded content accuracy or technical downtime beyond their control.<br><br>
+                            <b>Certificates:</b> Digital points and leaderboard ranks are motivational tools only and do not constitute formal certification.
+                        </p>
+                    </div>
+                </div>
+                <div dir="rtl">
+                    <div class="flex items-center justify-end gap-2 mb-4">
+                        <span style="font-size:0.68rem;font-weight:700;color:#4ade80;">اردو قانونی شرائط</span>
+                        <span style="width:6px;height:6px;border-radius:50%;background:#22c55e;display:inline-block;"></span>
+                    </div>
+                    <div class="pet-disclaimer-card">
+                        <p style="font-style:italic;color:#64748b;margin-bottom:12px;font-size:0.8rem;">"دیانتداری کے ذریعے تعلیمی ترقی"</p>
+                        <p style="font-size:0.78rem;line-height:1.9;color:#94a3b8;">
+                            <b style="color:#cbd5e1;">تعلیمی اخلاقیات:</b> پاک ایڈو ٹول کے تمام صارفین تعلیمی سالمیت برقرار رکھنے کے پابند ہیں۔ کوئز میں نقل یا غیر قانونی امداد اکاؤنٹ کی معطلی کا باعث بن سکتی ہے۔<br><br>
+                            <b style="color:#cbd5e1;">ذمہ داری:</b> پلیٹ فارم اور انسٹرکٹر عتیق رفیق بیرونی مواد کی درستگی یا فنی خرابی کے ذمہ دار نہیں ہیں۔<br><br>
+                            <b style="color:#cbd5e1;">تصدیق:</b> پوائنٹس اور رینکنگ صرف حوصلہ افزائی کے لیے ہیں اور باقاعدہ تصدیق کے بغیر سرکاری ڈگری کا درجہ نہیں رکھتے۔
+                        </p>
+                    </div>
+                </div>
+                <div dir="rtl">
+                    <div class="flex items-center justify-end gap-2 mb-4">
+                        <span style="font-size:0.68rem;font-weight:700;color:#fb923c;">سنڌي قانوني شرطون</span>
+                        <span style="width:6px;height:6px;border-radius:50%;background:#f97316;display:inline-block;"></span>
+                    </div>
+                    <div class="pet-disclaimer-card">
+                        <p style="font-style:italic;color:#64748b;margin-bottom:12px;font-size:0.8rem;">"ديانتداري سان تعليمي واڌارو"</p>
+                        <p style="font-size:0.78rem;line-height:1.9;color:#94a3b8;">
+                            <b style="color:#cbd5e1;">تعليمي اخلاقيات:</b> پاڪ ايڊو ٽول جا سڀ شاگرد تعليمي ايمانداري برقرار رکڻ جا پابند آهن۔ ڪوئز دوران AI يا ٻاهرين مدد جو استعمال سخت منع آهي۔<br><br>
+                            <b style="color:#cbd5e1;">ذميواري:</b> پليٽ فارم ۽ انسٽرڪٽر ڪنهن به فني خرابي يا مواد جي غلطي جا ذميوار نه هوندا۔<br><br>
+                            <b style="color:#cbd5e1;">سند جي حيثيت:</b> ليڊر بورڊ جا پوائنٽس صرف حوصلي افزائي لاءِ آهن ۽ سرڪاري تصديق کان سواءِ سند جي حيثيت نٿا رکن۔
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col md:flex-row justify-between items-center py-7 gap-4" style="border-top:1px solid rgba(255,255,255,0.07);">
+            <div class="flex gap-3">
+                <a href="#" class="pet-social-btn"><i class="fab fa-facebook"></i></a>
+                <a href="#" class="pet-social-btn"><i class="fab fa-linkedin"></i></a>
+                <a href="#" class="pet-social-btn"><i class="fab fa-youtube"></i></a>
+                <a href="#" class="pet-social-btn"><i class="fab fa-instagram"></i></a>
+                <a href="#" class="pet-social-btn"><i class="fab fa-twitter"></i></a>
+            </div>
+            <p style="font-size:0.72rem;color:#475569;">© 2026 Pak eduToll Inc. All rights reserved. | HEC Recognized | PITB Partner</p>
+        </div>
+    </div>
+</footer>
+
+<!-- ========== SCRIPTS ========== -->
+<script>
+    const API_BASE = 'http://localhost:5001';
+    const token = localStorage.getItem('token');
+    const user  = JSON.parse(localStorage.getItem('user') || '{}');
+
+    if (!token || user.role !== 'admin') {
+        alert('Admin access only');
+        window.location.href = 'login.html';
+    }
+    document.getElementById('adminName').textContent = user.name || 'Admin';
+
+    async function apiCall(url, method, body = null) {
+        const opts = { method, headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' } };
+        if (body) opts.body = JSON.stringify(body);
+        const res = await fetch(`${API_BASE}${url}`, opts);
+        if (!res.ok) throw new Error(await res.text());
+        return res.json();
+    }
+
+    async function loadStats() {
+        try {
+            const coursesData    = await (await fetch(`${API_BASE}/api/courses`)).json();
+            document.getElementById('totalCourses').textContent = coursesData.data?.length || 0;
+            const users          = await apiCall('/api/admin/users', 'GET');
+            document.getElementById('totalStudents').textContent    = users.filter(u => u.role === 'student').length;
+            document.getElementById('totalInstructors').textContent = users.filter(u => u.role === 'instructor').length;
+            const transactions   = await apiCall('/api/admin/transactions', 'GET');
+            document.getElementById('totalRevenue').textContent     = `PKR ${transactions.reduce((s, t) => s + t.amount, 0)}`;
+            document.getElementById('totalEnrollments').textContent = transactions.length;
+        } catch(err) { console.error(err); }
+    }
+
+    async function loadAllInstructors() {
+        try {
+            const allUsers   = await apiCall('/api/admin/users', 'GET');
+            const instructors = allUsers.filter(u => u.role === 'instructor');
+            const pending     = instructors.filter(i => !i.isApprovedInstructor);
+            const approved    = instructors.filter(i =>  i.isApprovedInstructor);
+            document.getElementById('pendingInstructorsCount').textContent = pending.length;
+
+            const container = document.getElementById('instructorsList');
+            if (!approved.length) {
+                container.innerHTML = '<p class="text-sm text-gray-400">No approved instructors yet.</p>';
+            } else {
+                let html = '';
+                for (const inst of approved) {
+                    const allC = await (await fetch(`${API_BASE}/api/courses?instructor=${inst._id}`, { headers: {'Authorization':`Bearer ${token}`} })).json().catch(() => ({ data:[] }));
+                    const myCourses = (allC.data || []).filter(c => c.instructorId?._id === inst._id || c.instructorId === inst._id);
+                    html += `
+                    <div class="pet-card" style="padding:16px;">
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <div>
+                                <p class="text-sm font-semibold text-gray-800">${escapeHtml(inst.name)}</p>
+                                <p class="pet-text-xs text-gray-400">${inst.email}</p>
+                            </div>
+                            <span class="pet-badge pet-badge-green">Approved</span>
+                        </div>
+                        <p class="pet-text-xs text-gray-500 mb-2">Total Courses: ${myCourses.length}</p>
+                        <div class="flex flex-wrap gap-1">${myCourses.map(c => `<span class="pet-badge pet-badge-blue">${escapeHtml(c.title)}</span>`).join('') || '<span class="pet-text-xs text-gray-400">No courses yet</span>'}</div>
+                    </div>`;
+                }
+                container.innerHTML = html;
+            }
+
+            const pendingEl = document.getElementById('pendingInstructorsList');
+            if (!pending.length) {
+                pendingEl.innerHTML = '<p class="text-sm text-gray-400">No pending instructor requests.</p>';
+                return;
+            }
+            pendingEl.innerHTML = pending.map(inst => `
+            <div class="flex items-center justify-between gap-4 pet-card" style="padding:14px 16px;">
+                <div>
+                    <p class="text-sm font-semibold text-gray-800">${escapeHtml(inst.name)}</p>
+                    <p class="pet-text-xs text-gray-400">${inst.email}</p>
+                </div>
+                <button onclick="approveInstructor('${inst._id}')" class="pet-btn pet-btn-primary pet-btn-sm">
+                    <i class="fas fa-check text-xs"></i> Approve
+                </button>
+            </div>`).join('');
+        } catch(err) { console.error(err); }
+    }
+
+    async function approveInstructor(id) {
+        await apiCall(`/api/admin/approve-instructor/${id}`, 'PUT');
+        loadAllInstructors();
+        loadStats();
+    }
+
+    async function loadAllStudents() {
+        try {
+            const allUsers    = await apiCall('/api/admin/users', 'GET');
+            const students    = allUsers.filter(u => u.role === 'student');
+            const transactions = await apiCall('/api/admin/transactions', 'GET');
+            const container   = document.getElementById('studentsList');
+            if (!students.length) { container.innerHTML = '<p class="text-sm text-gray-400">No students yet.</p>'; return; }
+            container.innerHTML = students.map(s => {
+                const enrolled = transactions.filter(t => t.studentId?._id === s._id);
+                return `
+                <div class="pet-card" style="padding:16px;">
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <div>
+                            <p class="text-sm font-semibold text-gray-800">${escapeHtml(s.name)}</p>
+                            <p class="pet-text-xs text-gray-400">${s.email}</p>
+                        </div>
+                        <span class="pet-badge pet-badge-blue">${enrolled.length} courses</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1">
+                        ${enrolled.map(t => `<span class="pet-badge pet-badge-green">${escapeHtml(t.courseId?.title || 'Unknown')}</span>`).join('') || '<span class="pet-text-xs text-gray-400">No enrollments</span>'}
+                    </div>
+                </div>`;
+            }).join('');
+        } catch(err) { console.error(err); }
+    }
+
+    async function loadPendingCourses() {
+        try {
+            const courses   = await apiCall('/api/admin/pending-courses', 'GET');
+            document.getElementById('pendingCoursesCount').textContent = courses.length;
+            const container = document.getElementById('pendingCoursesList');
+            if (!courses.length) { container.innerHTML = '<p class="text-sm text-gray-400">No pending courses.</p>'; return; }
+            container.innerHTML = courses.map(c => `
+            <div class="pet-card" style="padding:16px;">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="flex-1 min-w-0">
+                        <h3 class="text-sm font-semibold text-gray-800 mb-1">${escapeHtml(c.title)}</h3>
+                        <p class="pet-text-xs text-gray-500 leading-relaxed mb-2">${escapeHtml((c.description || '').substring(0, 150))}</p>
+                        <span class="pet-text-xs text-gray-400">By: ${c.instructorId?.name || 'Unknown'} | PKR ${c.price}</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2 shrink-0">
+                        <button onclick="viewCourseDetails('${c._id}', true)" class="pet-btn pet-btn-sm" style="background:#f5f3ff;color:#7c3aed;border:1.5px solid #ede9fe;">
+                            <i class="fas fa-eye text-xs"></i> Check
+                        </button>
+                        <button onclick="approveCourse('${c._id}')" class="pet-btn pet-btn-primary pet-btn-sm">
+                            <i class="fas fa-check text-xs"></i> Approve
+                        </button>
+                        <button onclick="rejectCourse('${c._id}')" class="pet-btn pet-btn-sm" style="background:#fef2f2;color:#dc2626;border:1.5px solid #fca5a5;">
+                            <i class="fas fa-times text-xs"></i> Reject
+                        </button>
+                        <button onclick="editCourse('${c._id}','${escapeHtml(c.title)}','${escapeHtml(c.description||'').replace(/'/g,`&#39;`)}',${c.price},'${c.status}')" class="pet-btn pet-btn-outline pet-btn-sm">
+                            <i class="fas fa-pen text-xs"></i> Edit
+                        </button>
+                    </div>
+                </div>
+            </div>`).join('');
+        } catch(err) { console.error(err); }
+    }
+
+    async function approveCourse(id) { await apiCall(`/api/admin/approve-course/${id}`, 'PUT'); loadPendingCourses(); loadPublishedCourses(); loadStats(); }
+    async function rejectCourse(id)  { await apiCall(`/api/admin/reject-course/${id}`, 'PUT');  loadPendingCourses(); }
+
+    async function loadPublishedCourses() {
+        try {
+            const res   = await fetch(`${API_BASE}/api/courses`);
+            const data  = await res.json();
+            const courses      = data.data || [];
+            const container    = document.getElementById('publishedCoursesList');
+            const transactions = await apiCall('/api/admin/transactions', 'GET');
+            if (!courses.length) { container.innerHTML = '<div class="col-span-full text-sm text-gray-400">No published courses.</div>'; return; }
+            container.innerHTML = courses.map(c => {
+                const count = transactions.filter(e => e.courseId?._id === c._id).length;
+                return `
+                <div class="pet-card">
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <h3 class="text-sm font-semibold text-gray-800">${escapeHtml(c.title)}</h3>
+                        <button onclick="deleteCourse('${c._id}')" class="pet-icon-btn text-red-400 hover:text-red-600" style="width:28px;height:28px;">
+                            <i class="fas fa-trash-alt text-xs"></i>
+                        </button>
+                    </div>
+                    <p class="pet-text-xs text-gray-400 mb-3 leading-relaxed">${escapeHtml((c.description || '').substring(0, 80))}…</p>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="pet-badge pet-badge-blue">${c.level || 'beginner'}</span>
+                        <span class="text-sm font-bold text-gray-800">PKR ${c.price}</span>
+                    </div>
+                    <p class="pet-text-xs text-gray-400 mb-3"><i class="fas fa-users mr-1"></i>${count} enrolled</p>
+                    <div class="flex gap-2">
+                        <button onclick="viewCourseDetails('${c._id}', false)" class="pet-btn pet-btn-sm flex-1" style="background:#f5f3ff;color:#7c3aed;border:1.5px solid #ede9fe;">Check</button>
+                        <button onclick="editCourse('${c._id}','${escapeHtml(c.title)}','${escapeHtml(c.description||'').replace(/'/g,`&#39;`)}',${c.price},'${c.status}')" class="pet-btn pet-btn-outline pet-btn-sm flex-1">Edit</button>
+                    </div>
+                </div>`;
+            }).join('');
+        } catch(err) { console.error(err); }
+    }
+
+    async function deleteCourse(courseId) {
+        if (!confirm('Permanently delete this course? This cannot be undone.')) return;
+        try {
+            const res = await fetch(`${API_BASE}/api/admin/courses/${courseId}`, { method:'DELETE', headers:{'Authorization':`Bearer ${token}`} });
+            if (res.ok) { loadPublishedCourses(); loadStats(); }
+            else { const e = await res.json(); alert('Delete failed: ' + (e.error || 'Backend DELETE endpoint missing.')); }
+        } catch(e) { alert('Error: ' + e.message); }
+    }
+
+    async function loadTransactions() {
+        try {
+            const transactions = await apiCall('/api/admin/transactions', 'GET');
+            const tbody = document.getElementById('transactionsList');
+            if (!transactions.length) { tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-gray-400">No transactions</td></tr>'; return; }
+            tbody.innerHTML = transactions.map(t => `
+            <tr style="border-bottom:1px solid #f3f4f6;">
+                <td class="py-3 pr-4 text-gray-700">${t.courseId?.title || '-'}</td>
+                <td class="py-3 pr-4 text-gray-700">${t.studentId?.name || '-'}</td>
+                <td class="py-3 pr-4 text-gray-700">${t.instructorId?.name || '-'}</td>
+                <td class="py-3 pr-4 text-right font-semibold text-gray-800">PKR ${t.amount}</td>
+                <td class="py-3 pr-4 text-right text-gray-600">PKR ${t.adminCut}</td>
+                <td class="py-3 pr-4 text-right text-gray-600">PKR ${t.instructorCut}</td>
+                <td class="py-3 text-gray-400 text-xs">${new Date(t.createdAt).toLocaleDateString()}</td>
+            </tr>`).join('');
+        } catch(err) { console.error(err); }
+    }
+
+    async function loadEnrollments() {
+        try {
+            const transactions = await apiCall('/api/admin/transactions', 'GET');
+            const tbody = document.getElementById('enrollmentsList');
+            if (!transactions.length) { tbody.innerHTML = '<tr><td colspan="4" class="text-center py-8 text-gray-400">No enrollments</td></tr>'; return; }
+            tbody.innerHTML = transactions.map(e => `
+            <tr style="border-bottom:1px solid #f3f4f6;">
+                <td class="py-3 pr-4 text-gray-700">${e.courseId?.title || '-'}</td>
+                <td class="py-3 pr-4 text-gray-700">${e.studentId?.name || '-'}</td>
+                <td class="py-3 pr-4 text-gray-400 text-xs">${new Date(e.createdAt).toLocaleDateString()}</td>
+                <td class="py-3"><span class="pet-badge pet-badge-green">Completed</span></td>
+            </tr>`).join('');
+        } catch(err) { console.error(err); }
+    }
+
+    async function viewCourseDetails(courseId) {
+        try {
+            const res    = await fetch(`${API_BASE}/api/courses/${courseId}`, { headers:{'Authorization':`Bearer ${token}`} });
+            const data   = await res.json();
+            const course = data.data;
+            document.getElementById('detailsCourseTitle').textContent = course.title;
+            let html = `<div class="pet-card mb-4" style="padding:14px;">
+                <p class="text-sm text-gray-600">${escapeHtml(course.description)}</p>
+                <p class="pet-text-xs text-gray-400 mt-2">Price: PKR ${course.price} | Level: ${course.level}</p>
+            </div>`;
+            (course.modules || []).forEach((mod, mIdx) => {
+                html += `
+                <div class="pet-card mb-3" style="padding:14px;">
+                    <div class="flex items-center justify-between mb-3">
+                        <p class="text-sm font-semibold text-gray-800">Module ${mIdx+1}: ${escapeHtml(mod.title)}</p>
+                        <button onclick="deleteModule('${courseId}',${mIdx})" class="pet-btn pet-btn-sm" style="background:#fef2f2;color:#dc2626;border:1px solid #fca5a5;">
+                            <i class="fas fa-trash-alt text-xs"></i> Delete
+                        </button>
+                    </div>
+                    ${(mod.lessons || []).map((l, lIdx) => `
+                    <div class="flex items-center justify-between py-1.5 border-b border-gray-50 last:border-0">
+                        <span class="text-sm text-gray-700">
+                            <i class="fas fa-play-circle text-xs mr-1" style="color:#0056d2;"></i>
+                            ${escapeHtml(l.title)}
+                            ${l.videoUrl ? '<span class="pet-badge pet-badge-blue ml-1">Video</span>' : ''}
+                            ${l.notes   ? '<span class="pet-badge pet-badge-green ml-1">Notes</span>' : ''}
+                            ${l.quiz?.length ? `<span class="pet-badge pet-badge-purple ml-1">${l.quiz.length} Qs</span>` : ''}
+                        </span>
+                        <button onclick="deleteLesson('${courseId}',${mIdx},${lIdx})" class="pet-text-xs text-red-400 hover:text-red-600">Delete</button>
+                    </div>`).join('')}
+                    ${!mod.lessons?.length ? '<p class="pet-text-xs text-gray-400">No lessons.</p>' : ''}
+                </div>`;
+            });
+            if (!course.modules?.length) html += '<p class="text-sm text-gray-400">No modules added yet.</p>';
+            if (course.finalExam?.length) html += `<div class="pet-card mt-3" style="padding:14px;background:#fffbeb;border-color:#fde68a;"><p class="text-sm font-semibold text-amber-800">📝 Final Exam: ${course.finalExam.length} questions</p></div>`;
+            document.getElementById('courseDetailsContent').innerHTML = html;
+            document.getElementById('courseDetailsModal').classList.remove('hidden');
+        } catch(err) { alert('Could not load course details'); }
+    }
+
+    async function deleteModule(courseId, idx) {
+        if (!confirm('Delete this module and all lessons?')) return;
+        try {
+            const res = await fetch(`${API_BASE}/api/admin/courses/${courseId}/modules/${idx}`, { method:'DELETE', headers:{'Authorization':`Bearer ${token}`} });
+            if (res.ok) { closeDetailsModal(); loadPendingCourses(); loadPublishedCourses(); }
+            else alert('Delete failed: Backend endpoint missing.');
+        } catch(e) { alert('Error: ' + e.message); }
+    }
+
+    async function deleteLesson(courseId, mIdx, lIdx) {
+        if (!confirm('Delete this lesson?')) return;
+        try {
+            const res = await fetch(`${API_BASE}/api/admin/courses/${courseId}/modules/${mIdx}/lessons/${lIdx}`, { method:'DELETE', headers:{'Authorization':`Bearer ${token}`} });
+            if (res.ok) { closeDetailsModal(); loadPendingCourses(); loadPublishedCourses(); }
+            else alert('Delete failed: Backend endpoint missing.');
+        } catch(e) { alert('Error: ' + e.message); }
+    }
+
+    function closeDetailsModal() { document.getElementById('courseDetailsModal').classList.add('hidden'); }
+
+    let currentEditId = null;
+    function editCourse(id, title, desc, price, status) {
+        currentEditId = id;
+        document.getElementById('editTitle').value   = title;
+        document.getElementById('editDesc').value    = desc;
+        document.getElementById('editPrice').value   = price;
+        document.getElementById('editStatus').value  = status;
+        document.getElementById('editCourseModal').classList.remove('hidden');
+    }
+
+    async function updateCourse() {
+        try {
+            const res = await fetch(`${API_BASE}/api/courses/${currentEditId}`, {
+                method: 'PUT',
+                headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+                body: JSON.stringify({
+                    title:       document.getElementById('editTitle').value,
+                    description: document.getElementById('editDesc').value,
+                    price:       parseInt(document.getElementById('editPrice').value),
+                    status:      document.getElementById('editStatus').value
+                })
+            });
+            if (res.ok) { closeEditModal(); loadPendingCourses(); loadPublishedCourses(); loadStats(); }
+            else { const e = await res.json(); alert('Error: ' + (e.error || 'Unknown')); }
+        } catch(e) { alert('Update failed'); }
+    }
+
+    function closeEditModal() { document.getElementById('editCourseModal').classList.add('hidden'); }
+
+    function showTab(tab) {
+        ['instructors','students','courses','published','transactions','enrollments'].forEach(t => {
+            document.getElementById(`${t}Tab`)?.classList.add('hidden');
+            const btn = document.getElementById(`tab${t.charAt(0).toUpperCase()+t.slice(1)}Btn`);
+            if (btn) btn.classList.remove('active');
+        });
+        document.getElementById(`${tab}Tab`)?.classList.remove('hidden');
+        const activeBtn = document.getElementById(`tab${tab.charAt(0).toUpperCase()+tab.slice(1)}Btn`);
+        if (activeBtn) activeBtn.classList.add('active');
+        if (tab === 'instructors')   loadAllInstructors();
+        if (tab === 'students')      loadAllStudents();
+        if (tab === 'courses')       loadPendingCourses();
+        if (tab === 'published')     loadPublishedCourses();
+        if (tab === 'transactions')  loadTransactions();
+        if (tab === 'enrollments')   loadEnrollments();
+    }
+
+    function logout() { localStorage.clear(); window.location.href = 'login.html'; }
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    loadStats();
+    loadAllInstructors();
+    loadAllStudents();
+    loadPendingCourses();
+    loadPublishedCourses();
+    loadTransactions();
+    loadEnrollments();
+</script>
+</body>
+</html>

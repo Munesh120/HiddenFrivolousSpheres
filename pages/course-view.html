@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coursera Style Module View - Pak eduTool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* Custom scrollbar for sidebar */
+        .sidebar-scroll::-webkit-scrollbar { width: 6px; }
+        .sidebar-scroll::-webkit-scrollbar-track { background: #f1f1f1; }
+        .sidebar-scroll::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 3px; }
+        .collapsible-content { transition: max-height 0.3s ease-out; overflow: hidden; }
+    </style>
+</head>
+<body class="bg-gray-50">
+
+<div class="flex h-screen">
+    <!-- ========== SIDEBAR ========== -->
+    <aside class="w-80 bg-white border-r border-gray-200 flex flex-col h-screen sticky top-0">
+        <div class="p-4 flex-1 overflow-y-auto sidebar-scroll">
+            <h2 class="text-lg font-bold mb-4">Course Material</h2>
+            <nav id="sidebarNav" class="space-y-1">
+                <!-- dynamic modules injected -->
+            </nav>
+        </div>
+        <div class="border-t p-4 space-y-2">
+            <a href="#" class="flex items-center gap-2 text-gray-600 hover:text-blue-600 transition">
+                <i class="fas fa-chart-line w-5"></i> Grades
+            </a>
+            <a href="#" class="flex items-center gap-2 text-gray-600 hover:text-blue-600 transition">
+                <i class="fas fa-sticky-note w-5"></i> Notes
+            </a>
+            <a href="#" class="flex items-center gap-2 text-gray-600 hover:text-blue-600 transition">
+                <i class="fas fa-comments w-5"></i> Discussion Forums
+            </a>
+        </div>
+    </aside>
+
+    <!-- ========== MAIN CONTENT ========== -->
+    <main class="flex-1 overflow-y-auto p-6">
+        <!-- Stats Bar & Header (will be populated dynamically) -->
+        <div id="mainHeader" class="bg-white rounded-lg shadow-sm p-4 mb-6"></div>
+        <!-- Learning Objectives -->
+        <div id="learningObjectives" class="hidden bg-gray-50 p-4 rounded-lg mb-6 text-sm"></div>
+        <!-- Module Sections -->
+        <div id="moduleSections" class="space-y-4"></div>
+    </main>
+</div>
+
+<script>
+    // ---------- MOCK DATA ----------
+    const courseData = {
+        title: "Cybersecurity Insights",
+        stats: {
+            videoMinutes: 124,
+            readingMinutes: 45,
+            gradedAssessments: 3,
+        },
+        learningObjectives: [
+            "Understand core cybersecurity principles",
+            "Identify common threats and vulnerabilities",
+            "Apply security controls to protect assets"
+        ],
+        modules: [
+            {
+                id: "mod1",
+                title: "Welcome to the Course",
+                isLocked: false,
+                isCompleted: false,
+                sections: [
+                    {
+                        id: "sec1_1",
+                        title: "Introduction",
+                        items: [
+                            { id: "item1_1", type: "video", title: "Course Overview", duration: 4, isCompleted: true, isActive: false },
+                            { id: "item1_2", type: "reading", title: "Syllabus", duration: 3, isCompleted: true, isActive: false },
+                            { id: "item1_3", type: "quiz", title: "Pre-course Survey", duration: 5, isCompleted: false, isActive: true },
+                        ]
+                    },
+                    {
+                        id: "sec1_2",
+                        title: "Core Concepts",
+                        items: [
+                            { id: "item2_1", type: "video", title: "Why Cybersecurity Matters", duration: 12, isCompleted: false, isActive: false },
+                            { id: "item2_2", type: "reading", title: "Case Study: Data Breaches", duration: 8, isCompleted: false, isActive: false },
+                        ]
+                    }
+                ]
+            },
+            {
+                id: "mod2",
+                title: "Network Security",
+                isLocked: true,
+                isCompleted: false,
+                sections: []
+            },
+            {
+                id: "mod3",
+                title: "Cryptography",
+                isLocked: true,
+                isCompleted: false,
+                sections: []
+            }
+        ]
+    };
+
+    // Track active module & active item
+    let activeModuleId = courseData.modules[0].id;
+    let activeItemId = "item1_3";  // the one marked active in mock data
+
+    // Helper: render an item row
+    function renderItem(item, isActive, moduleId, sectionId) {
+        const typeIcon = {
+            video: '<i class="fas fa-play-circle text-blue-500 mr-2"></i>',
+            reading: '<i class="fas fa-book-open text-green-600 mr-2"></i>',
+            quiz: '<i class="fas fa-question-circle text-purple-500 mr-2"></i>'
+        }[item.type] || '<i class="fas fa-file-alt mr-2"></i>';
+
+        const durationText = {
+            video: `<i class="fas fa-video text-xs"></i> Video • ${item.duration} min`,
+            reading: `<i class="fas fa-book text-xs"></i> Reading • ${item.duration} min`,
+            quiz: `<i class="fas fa-clipboard-list text-xs"></i> Quiz • ${item.duration} min`
+        }[item.type] || '';
+
+        return `
+            <div class="flex justify-between items-center p-2 rounded-md cursor-pointer ${isActive ? 'bg-blue-50 border-l-4 border-blue-500' : 'hover:bg-gray-50'}"
+                 data-module-id="${moduleId}" data-section-id="${sectionId}" data-item-id="${item.id}">
+                <div class="flex items-center">
+                    ${typeIcon}
+                    <span class="text-sm font-medium">${escapeHtml(item.title)}</span>
+                    ${item.isCompleted ? '<i class="fas fa-check-circle text-green-500 ml-2 text-xs"></i>' : ''}
+                </div>
+                <div class="text-xs text-gray-500 flex items-center gap-1">${durationText}</div>
+            </div>
+        `;
+    }
+
+    // Helper: render collapsible section
+    function renderSection(section, moduleId, isOpen = true) {
+        const itemsHtml = section.items.map(item => {
+            const isActive = (activeItemId === item.id);
+            return renderItem(item, isActive, moduleId, section.id);
+        }).join('');
+
+        return `
+            <div class="mb-3" data-section-id="${section.id}">
+                <button class="collapsible-btn w-full text-left font-semibold py-2 flex items-center gap-2">
+                    <i class="fas fa-chevron-${isOpen ? 'down' : 'right'} transition-transform"></i>
+                    <span>${escapeHtml(section.title)}</span>
+                </button>
+                <div class="collapsible-content ml-6 mt-1 space-y-1 ${!isOpen ? 'hidden' : ''}">
+                    ${itemsHtml}
+                </div>
+            </div>
+        `;
+    }
+
+    // Render main content (header + sections)
+    function renderMainContent(moduleId) {
+        const module = courseData.modules.find(m => m.id === moduleId);
+        if (!module) return;
+        if (module.isLocked) {
+            document.getElementById('mainHeader').innerHTML = `
+                <div class="text-center py-10">
+                    <i class="fas fa-lock text-5xl text-gray-400 mb-4"></i>
+                    <p class="text-gray-500">This module is locked. Complete previous modules to unlock.</p>
+                </div>
+            `;
+            document.getElementById('learningObjectives').classList.add('hidden');
+            document.getElementById('moduleSections').innerHTML = '';
+            return;
+        }
+
+        // Stats bar & header
+        const stats = courseData.stats;
+        document.getElementById('mainHeader').innerHTML = `
+            <div class="flex flex-wrap justify-between items-center">
+                <h1 class="text-2xl font-bold">${escapeHtml(courseData.title)}</h1>
+                <div class="flex gap-4 text-sm flex-wrap mt-2 sm:mt-0">
+                    <div class="flex items-center gap-1"><i class="fas fa-video text-blue-500"></i> ${Math.floor(stats.videoMinutes/60)}h ${stats.videoMinutes%60}m videos left</div>
+                    <div class="flex items-center gap-1"><i class="fas fa-book-open text-green-600"></i> ${Math.floor(stats.readingMinutes/60)}h ${stats.readingMinutes%60}m reading left</div>
+                    <div class="flex items-center gap-1"><i class="fas fa-clipboard-list text-purple-500"></i> ${stats.gradedAssessments} graded assessments left</div>
+                    <button id="toggleObjectivesBtn" class="text-blue-600 hover:underline text-sm flex items-center gap-1"><i class="fas fa-chevron-down text-xs"></i> Show Learning Objectives</button>
+                </div>
+            </div>
+        `;
+
+        // Learning objectives dropdown
+        const objectivesHtml = `
+            <h3 class="font-bold mb-2">Learning Objectives</h3>
+            <ul class="list-disc list-inside space-y-1">
+                ${courseData.learningObjectives.map(obj => `<li>${escapeHtml(obj)}</li>`).join('')}
+            </ul>
+        `;
+        const objectivesDiv = document.getElementById('learningObjectives');
+        objectivesDiv.innerHTML = objectivesHtml;
+        objectivesDiv.classList.add('hidden');
+
+        const toggleBtn = document.getElementById('toggleObjectivesBtn');
+        if (toggleBtn) {
+            toggleBtn.onclick = () => {
+                const isHidden = objectivesDiv.classList.contains('hidden');
+                if (isHidden) {
+                    objectivesDiv.classList.remove('hidden');
+                    toggleBtn.innerHTML = '<i class="fas fa-chevron-up text-xs"></i> Hide Learning Objectives';
+                } else {
+                    objectivesDiv.classList.add('hidden');
+                    toggleBtn.innerHTML = '<i class="fas fa-chevron-down text-xs"></i> Show Learning Objectives';
+                }
+            };
+        }
+
+        // Render sections
+        const sectionsHtml = module.sections.map(section => renderSection(section, module.id, true)).join('');
+        document.getElementById('moduleSections').innerHTML = sectionsHtml;
+
+        // Attach collapsible listeners
+        document.querySelectorAll('.collapsible-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const content = btn.nextElementSibling;
+                const icon = btn.querySelector('i');
+                if (content.classList.contains('hidden')) {
+                    content.classList.remove('hidden');
+                    icon.classList.remove('fa-chevron-right');
+                    icon.classList.add('fa-chevron-down');
+                } else {
+                    content.classList.add('hidden');
+                    icon.classList.remove('fa-chevron-down');
+                    icon.classList.add('fa-chevron-right');
+                }
+            });
+        });
+
+        // Item click listeners
+        document.querySelectorAll('[data-item-id]').forEach(el => {
+            el.addEventListener('click', (e) => {
+                const moduleId = el.dataset.moduleId;
+                const sectionId = el.dataset.sectionId;
+                const itemId = el.dataset.itemId;
+                activeItemId = itemId;
+                // In a real app, you would also update isCompleted, etc.
+                // For demo, we just re-render the same module with new active item.
+                renderMainContent(activeModuleId);
+                renderSidebar();
+            });
+        });
+    }
+
+    // Render sidebar modules
+    function renderSidebar() {
+        const sidebarNav = document.getElementById('sidebarNav');
+        sidebarNav.innerHTML = courseData.modules.map(module => `
+            <div class="mb-2 p-2 rounded-md cursor-pointer flex items-center justify-between ${activeModuleId === module.id ? 'bg-blue-50 text-blue-700' : 'hover:bg-gray-100'} ${module.isLocked ? 'opacity-60 cursor-not-allowed' : ''}"
+                 data-module-id="${module.id}">
+                <span class="font-medium">${escapeHtml(module.title)}</span>
+                ${module.isLocked ? '<i class="fas fa-lock text-gray-400"></i>' : (module.isCompleted ? '<i class="fas fa-check-circle text-green-500"></i>' : '<i class="far fa-circle text-gray-400"></i>')}
+            </div>
+        `).join('');
+
+        // Attach click handlers
+        document.querySelectorAll('[data-module-id]').forEach(el => {
+            el.addEventListener('click', (e) => {
+                const moduleId = el.dataset.moduleId;
+                const module = courseData.modules.find(m => m.id === moduleId);
+                if (module && !module.isLocked) {
+                    activeModuleId = moduleId;
+                    renderMainContent(activeModuleId);
+                    renderSidebar();
+                } else if (module && module.isLocked) {
+                    alert('This module is locked. Complete the previous modules first.');
+                }
+            });
+        });
+    }
+
+    // Helper to escape HTML special characters
+    function escapeHtml(str) {
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    // INITIAL RENDER
+    renderSidebar();
+    renderMainContent(activeModuleId);
+</script>
+
+</body>
+</html>
