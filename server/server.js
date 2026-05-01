@@ -34,6 +34,15 @@ const userSchema = new mongoose.Schema({
     courseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Course' },
     paymentStatus: { type: String, enum: ['pending', 'completed'], default: 'pending' },
     enrolledAt: Date
+  }],
+  points: { type: Number, default: 0 },
+  quizResults: [{
+    courseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Course' },
+    lessonTitle: String,
+    score: Number,
+    maxScore: Number,
+    earnedPoints: Number,
+    date: { type: Date, default: Date.now }
   }]
 }, { timestamps: true });
 
@@ -491,6 +500,139 @@ async function ensureAdmin() {
     console.error('Error ensuring admin:', err);
   }
 }
+
+
+// ======================= STUDENT STATS & LEADERBOARD =======================
+app.get('/api/student/stats', protect, async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).select('points quizResults enrolledCourses name');
+    const enrolledCount = user.enrolledCourses?.length || 0;
+    const recent = user.quizResults?.slice(-1)[0] || null;
+    res.json({
+      success: true,
+      points: user.points || 0,
+      enrolledCount,
+      recentQuiz: recent ? {
+        lessonTitle: recent.lessonTitle,
+        score: recent.score,
+        maxScore: recent.maxScore,
+        earnedPoints: recent.earnedPoints,
+        date: recent.date
+      } : null
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post('/api/student/quiz-result', protect, async (req, res) => {
+  try {
+    const { courseId, lessonTitle, score, maxScore } = req.body;
+    const earnedPoints = Math.round((score / maxScore) * 10) || 0;
+    await User.findByIdAndUpdate(req.user._id, {
+      $push: { quizResults: { courseId, lessonTitle, score, maxScore, earnedPoints } },
+      $inc: { points: earnedPoints }
+    });
+    res.json({ success: true, earnedPoints });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.get('/api/leaderboard', protect, async (req, res) => {
+  try {
+    const students = await User.find({ role: 'student' })
+      .select('name points enrolledCourses quizResults')
+      .sort({ points: -1 })
+      .limit(10);
+    const board = students.map((s, i) => ({
+      rank: i + 1,
+      name: s.name,
+      points: s.points || 0,
+      coursesCount: s.enrolledCourses?.length || 0,
+      quizzesCount: s.quizResults?.length || 0
+    }));
+    res.json({ success: true, data: board });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.get('/api/instructor/analytics', protect, async (req, res) => {
+  try {
+    if (req.user.role !== 'instructor') return res.status(403).json({ error: 'Instructor only' });
+    const courses = await Course.find({ instructorId: req.user._id });
+    const analytics = await Promise.all(courses.map(async (c) => {
+      const enrollmentCount = await Enrollment.countDocuments({ courseId: c._id });
+      const totalLessons = c.modules.reduce((sum, m) => sum + (m.lessons?.length || 0), 0);
+      return {
+        courseId: c._id,
+        title: c.title,
+        status: c.status,
+        price: c.price,
+        enrollmentCount,
+        totalLessons,
+        totalModules: c.modules.length
+      };
+    }));
+    const totalEnrollments = analytics.reduce((s, a) => s + a.enrollmentCount, 0);
+    res.json({ success: true, data: analytics, totalEnrollments });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Delete lesson from module (Instructor)
+app.delete('/api/instructor/courses/:courseId/modules/:moduleIndex/lessons/:lessonIndex', protect, async (req, res) => {
+  try {
+    if (req.user.role !== 'instructor') return res.status(403).json({ error: 'Instructor only' });
+    const course = await Course.findOne({ _id: req.params.courseId, instructorId: req.user._id });
+    if (!course) return res.status(404).json({ error: 'Course not found' });
+    const mIdx = parseInt(req.params.moduleIndex);
+    const lIdx = parseInt(req.params.lessonIndex);
+    if (!course.modules[mIdx]) return res.status(404).json({ error: 'Module not found' });
+    course.modules[mIdx].lessons.splice(lIdx, 1);
+    await course.save();
+    res.json({ success: true, message: 'Lesson deleted' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Delete module (Instructor)
+app.delete('/api/instructor/courses/:courseId/modules/:moduleIndex', protect, async (req, res) => {
+  try {
+    if (req.user.role !== 'instructor') return res.status(403).json({ error: 'Instructor only' });
+    const course = await Course.findOne({ _id: req.params.courseId, instructorId: req.user._id });
+    if (!course) return res.status(404).json({ error: 'Course not found' });
+    const idx = parseInt(req.params.moduleIndex);
+    if (idx < 0 || idx >= course.modules.length) return res.status(404).json({ error: 'Module not found' });
+    course.modules.splice(idx, 1);
+    await course.save();
+    res.json({ success: true, message: 'Module deleted' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+
+// Update lesson quiz (Instructor)
+app.put('/api/instructor/courses/:courseId/modules/:moduleIndex/lessons/:lessonIndex/quiz', protect, async (req, res) => {
+  try {
+    if (req.user.role !== 'instructor') return res.status(403).json({ error: 'Instructor only' });
+    const course = await Course.findOne({ _id: req.params.courseId, instructorId: req.user._id });
+    if (!course) return res.status(404).json({ error: 'Course not found' });
+    const mIdx = parseInt(req.params.moduleIndex);
+    const lIdx = parseInt(req.params.lessonIndex);
+    if (!course.modules[mIdx]) return res.status(404).json({ error: 'Module not found' });
+    if (!course.modules[mIdx].lessons[lIdx]) return res.status(404).json({ error: 'Lesson not found' });
+    course.modules[mIdx].lessons[lIdx].quiz = req.body.quiz || [];
+    await course.save();
+    res.json({ success: true, message: 'Quiz updated' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
 
 // ======================= STATIC FILES =======================
 const clientPath = path.join(__dirname, '..');
