@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Instructor Dashboard - Pak eduTool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .card:hover { transform: translateY(-3px); box-shadow: 0 8px 16px rgba(0,0,0,0.1); transition: all 0.3s; }
+        .gradient-bg { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+<nav class="bg-white shadow-md fixed w-full top-0 z-50">
+    <div class="container mx-auto px-6 py-3 flex justify-between items-center">
+        <a href="index.html" class="text-xl font-bold text-blue-900">🎓 Pak eduTool</a>
+        <div class="flex items-center space-x-4">
+            <span id="instructorName" class="text-gray-700 font-medium"></span>
+            <button onclick="logout()" class="text-red-600 text-sm">Logout</button>
+        </div>
+    </div>
+</nav>
+
+<div class="pt-20 container mx-auto px-6 py-8">
+    <!-- Stats -->
+    <div class="gradient-bg rounded-2xl p-6 text-white mb-8">
+        <h1 class="text-2xl font-bold">Instructor Dashboard</h1>
+        <div class="mt-4 flex gap-6">
+            <div><span class="text-2xl font-bold" id="totalCourses">0</span><br>My Courses</div>
+            <div><span class="text-2xl font-bold" id="totalEarnings">PKR 0</span><br>Total Earnings</div>
+        </div>
+    </div>
+
+    <!-- Create Course Button -->
+    <div class="mb-6 flex justify-between items-center">
+        <h2 class="text-2xl font-bold text-gray-800">📘 My Courses</h2>
+        <button onclick="showCreateCourseModal()" class="bg-green-600 text-white px-4 py-2 rounded-lg shadow hover:bg-green-700 transition">+ Create New Course</button>
+    </div>
+    <div id="myCoursesList" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12"></div>
+
+    <!-- All Available Courses -->
+    <h2 class="text-2xl font-bold text-gray-800 mb-4">📚 All Published Courses</h2>
+    <div id="allCoursesList" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+    <!-- Create Course Modal -->
+    <div id="createCourseModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
+        <div class="bg-white rounded-xl p-6 w-full max-w-md">
+            <h2 class="text-xl font-bold mb-4">Create New Course</h2>
+            <form id="createCourseForm">
+                <input type="text" id="courseTitle" placeholder="Course Title" class="w-full mb-3 p-2 border rounded" required>
+                <textarea id="courseDesc" placeholder="Description" class="w-full mb-3 p-2 border rounded" rows="3"></textarea>
+                <input type="number" id="coursePrice" placeholder="Price (PKR)" class="w-full mb-3 p-2 border rounded" value="0">
+                <select id="courseLevel" class="w-full mb-4 p-2 border rounded">
+                    <option>beginner</option><option>intermediate</option><option>advanced</option>
+                </select>
+                <div class="flex gap-3">
+                    <button type="submit" class="flex-1 bg-blue-600 text-white py-2 rounded">Create</button>
+                    <button type="button" onclick="closeModal('createCourseModal')" class="flex-1 bg-gray-300 py-2 rounded">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Manage Course Modal (shows modules + add module) -->
+    <div id="manageCourseModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 overflow-y-auto">
+        <div class="bg-white rounded-xl p-6 w-full max-w-4xl mx-auto my-8">
+            <h2 class="text-xl font-bold mb-4">Manage Course: <span id="manageCourseTitle"></span></h2>
+            <input type="hidden" id="manageCourseId">
+            <div id="modulesContainer" class="space-y-4"></div>
+            <button onclick="showAddModuleModal()" class="mt-4 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">+ Add New Module</button>
+            <div class="mt-4 flex justify-end">
+                <button onclick="closeModal('manageCourseModal')" class="bg-gray-300 px-4 py-2 rounded">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Module Modal -->
+    <div id="addModuleModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
+        <div class="bg-white rounded-xl p-6 w-full max-w-md">
+            <h2 class="text-xl font-bold mb-4">Add New Module</h2>
+            <input type="text" id="moduleTitle" placeholder="Module Title" class="w-full mb-4 p-2 border rounded">
+            <div class="flex gap-3">
+                <button onclick="addModule()" class="flex-1 bg-blue-600 text-white py-2 rounded">Add</button>
+                <button onclick="closeModal('addModuleModal')" class="flex-1 bg-gray-300 py-2 rounded">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Lesson Modal (dynamic type selection) -->
+    <div id="addLessonModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 overflow-y-auto">
+        <div class="bg-white rounded-xl p-6 w-full max-w-2xl mx-auto my-8">
+            <h2 class="text-xl font-bold mb-4">Add New Lesson</h2>
+            <input type="hidden" id="lessonCourseId">
+            <input type="hidden" id="lessonModuleIndex">
+            <div class="mb-3">
+                <label class="block font-medium">Lesson Type *</label>
+                <select id="lessonType" class="w-full p-2 border rounded">
+                    <option value="video">Video Lesson</option>
+                    <option value="reading">Reading / Notes Lesson</option>
+                    <option value="quiz">Quiz Lesson</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="block font-medium">Lesson Title *</label>
+                <input type="text" id="lessonTitle" class="w-full p-2 border rounded">
+            </div>
+            <!-- Video fields -->
+            <div id="videoFields" class="mb-3">
+                <label class="block font-medium">Video (URL or upload)</label>
+                <input type="file" id="lessonVideoFile" accept="video/*" class="w-full p-2 border rounded mb-1">
+                <input type="text" id="lessonVideoUrl" placeholder="Or paste video URL (YouTube embed link)" class="w-full p-2 border rounded">
+            </div>
+            <!-- Notes fields -->
+            <div id="notesFields" class="mb-3 hidden">
+                <label class="block font-medium">Notes / Reading Content</label>
+                <textarea id="lessonNotes" rows="5" class="w-full p-2 border rounded" placeholder="Enter notes or reading material here"></textarea>
+            </div>
+            <!-- Quiz fields -->
+            <div id="quizFields" class="mb-3 hidden">
+                <label class="block font-bold text-lg">Quiz Questions (MCQs)</label>
+                <div id="quizContainer" class="space-y-3"></div>
+                <button type="button" onclick="addQuizQuestion()" class="mt-2 bg-green-100 text-green-700 px-3 py-1 rounded text-sm">+ Add MCQ</button>
+            </div>
+            <div class="flex gap-3 mt-4">
+                <button onclick="saveTypedLesson()" class="flex-1 bg-blue-600 text-white py-2 rounded">Save Lesson</button>
+                <button onclick="closeModal('addLessonModal')" class="flex-1 bg-gray-300 py-2 rounded">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Final Exam Modal (unchanged) -->
+    <div id="finalExamModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 overflow-y-auto">
+        <div class="bg-white rounded-xl p-6 w-full max-w-3xl mx-auto my-8">
+            <h2 class="text-xl font-bold mb-4">Final Exam for <span id="examCourseTitle"></span></h2>
+            <input type="hidden" id="examCourseId">
+            <div id="finalExamQuestions" class="space-y-3"></div>
+            <button onclick="addFinalExamQuestion()" class="mt-2 bg-green-100 text-green-700 px-3 py-1 rounded text-sm">+ Add MCQ</button>
+            <div class="flex gap-3 mt-4">
+                <button onclick="saveFinalExam()" class="flex-1 bg-blue-600 text-white py-2 rounded">Save Exam</button>
+                <button onclick="closeModal('finalExamModal')" class="flex-1 bg-gray-300 py-2 rounded">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:5001';
+    const token = localStorage.getItem('token');
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+    if (!token || user.role !== 'instructor') {
+        alert('Access denied. Please login as instructor.');
+        window.location.href = 'login.html';
+    }
+
+    document.getElementById('instructorName').innerText = user.name;
+
+    async function apiCall(url, method, body = null) {
+        const opts = { method, headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' } };
+        if (body) opts.body = JSON.stringify(body);
+        const res = await fetch(`${API_BASE}/api/instructor/${url}`, opts);
+        if (!res.ok) throw new Error(await res.text());
+        return res.json();
+    }
+
+    async function loadMyCourses() {
+        try {
+            const courses = await apiCall('courses', 'GET');
+            document.getElementById('totalCourses').innerText = courses.length;
+            renderMyCourses(courses);
+            const earnings = await apiCall('earnings', 'GET');
+            document.getElementById('totalEarnings').innerText = `PKR ${earnings.total || 0}`;
+        } catch(e) { console.error(e); alert('Error loading courses.'); }
+    }
+
+    function renderMyCourses(courses) {
+        const container = document.getElementById('myCoursesList');
+        if (!courses.length) { container.innerHTML = '<div class="col-span-full text-center p-8 bg-white rounded-xl">No courses yet.</div>'; return; }
+        container.innerHTML = courses.map(c => `
+            <div class="card bg-white rounded-xl shadow-md p-4">
+                <h3 class="font-bold text-lg">${escapeHtml(c.title)}</h3>
+                <p class="text-sm text-gray-600">${escapeHtml(c.description.substring(0, 100))}</p>
+                <div class="flex justify-between mt-3">
+                    <span class="text-xs px-2 py-1 rounded ${c.status==='published'?'bg-green-100 text-green-700':'bg-yellow-100 text-yellow-700'}">${c.status}</span>
+                    <span class="font-bold">PKR ${c.price}</span>
+                </div>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <button onclick="openManageCourse('${c._id}', '${escapeHtml(c.title)}')" class="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">Manage Modules</button>
+                    <button onclick="openFinalExamModal('${c._id}', '${escapeHtml(c.title)}')" class="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded">Final Exam</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    async function fetchAllCourses() {
+        const res = await fetch(`${API_BASE}/api/courses`);
+        const data = await res.json();
+        const courses = data.data || [];
+        const container = document.getElementById('allCoursesList');
+        if (!courses.length) { container.innerHTML = '<div class="col-span-full text-center">No published courses.</div>'; return; }
+        container.innerHTML = courses.map(c => `
+            <div class="card bg-white rounded-xl shadow-md p-4">
+                <h3 class="font-bold">${escapeHtml(c.title)}</h3>
+                <p class="text-sm text-gray-600">${escapeHtml(c.description.substring(0, 80))}</p>
+                <div class="flex justify-between mt-2"><span class="text-xs">${c.level}</span><span class="font-bold">PKR ${c.price}</span></div>
+            </div>
+        `).join('');
+    }
+
+    let currentCourseForManage = null;
+    let currentModules = [];
+
+    async function openManageCourse(courseId, courseTitle) {
+        currentCourseForManage = courseId;
+        document.getElementById('manageCourseId').value = courseId;
+        document.getElementById('manageCourseTitle').innerText = courseTitle;
+        const res = await fetch(`${API_BASE}/api/courses/${courseId}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        currentModules = data.data.modules || [];
+        renderModules();
+        document.getElementById('manageCourseModal').classList.remove('hidden');
+    }
+
+    function renderModules() {
+        const container = document.getElementById('modulesContainer');
+        if (!currentModules.length) {
+            container.innerHTML = '<p class="text-gray-500">No modules yet. Click "Add New Module".</p>';
+            return;
+        }
+        container.innerHTML = currentModules.map((mod, idx) => `
+            <div class="border rounded-lg p-3 bg-gray-50">
+                <div class="flex justify-between items-center">
+                    <input type="text" value="${escapeHtml(mod.title)}" data-idx="${idx}" class="module-title-input font-bold p-1 border rounded w-1/2">
+                    <button onclick="showAddLessonModal(${idx})" class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded">+ Add Lesson</button>
+                </div>
+                <div class="mt-2 ml-4" id="lessons-${idx}">
+                    ${mod.lessons.map((lesson, lIdx) => {
+                        let typeIcon = '';
+                        let typeLabel = '';
+                        if (lesson.videoUrl) { typeIcon = '🎥'; typeLabel = 'Video'; }
+                        else if (lesson.notes && !lesson.videoUrl) { typeIcon = '📄'; typeLabel = 'Notes'; }
+                        else if (lesson.quiz && lesson.quiz.length) { typeIcon = '📝'; typeLabel = 'Quiz'; }
+                        else { typeIcon = '📘'; typeLabel = 'Lesson'; }
+                        return `
+                            <div class="text-sm py-1 flex justify-between items-center border-b">
+                                <span><i class="fas ${typeIcon === '🎥' ? 'fa-video' : (typeIcon === '📄' ? 'fa-file-alt' : 'fa-question-circle')} text-blue-500 mr-1"></i> [${typeLabel}] ${escapeHtml(lesson.title)}</span>
+                                <button onclick="deleteLesson('${currentCourseForManage}', ${idx}, ${lIdx})" class="text-red-500 text-xs">Delete</button>
+                            </div>
+                        `;
+                    }).join('')}
+                    ${mod.lessons.length === 0 ? '<div class="text-xs text-gray-400">No lessons yet</div>' : ''}
+                </div>
+            </div>
+        `);
+        // Save module title on change
+        document.querySelectorAll('.module-title-input').forEach(inp => {
+            inp.addEventListener('change', async (e) => {
+                const idx = inp.dataset.idx;
+                const newTitle = inp.value;
+                await apiCall(`courses/${currentCourseForManage}/modules/${idx}`, 'PUT', { title: newTitle });
+                currentModules[idx].title = newTitle;
+            });
+        });
+    }
+
+    function showAddModuleModal() {
+        document.getElementById('addModuleModal').classList.remove('hidden');
+    }
+
+    async function addModule() {
+        const title = document.getElementById('moduleTitle').value;
+        if (!title) return alert('Module title required');
+        await apiCall(`courses/${currentCourseForManage}/modules`, 'POST', { title });
+        alert('Module added');
+        closeModal('addModuleModal');
+        openManageCourse(currentCourseForManage, document.getElementById('manageCourseTitle').innerText);
+        document.getElementById('moduleTitle').value = '';
+    }
+
+    let currentLessonModuleIndex = null;
+    function showAddLessonModal(moduleIndex) {
+        currentLessonModuleIndex = moduleIndex;
+        document.getElementById('lessonCourseId').value = currentCourseForManage;
+        document.getElementById('lessonModuleIndex').value = moduleIndex;
+        // Reset form
+        document.getElementById('lessonTitle').value = '';
+        document.getElementById('lessonVideoFile').value = '';
+        document.getElementById('lessonVideoUrl').value = '';
+        document.getElementById('lessonNotes').value = '';
+        document.getElementById('quizContainer').innerHTML = '';
+        // Set default type to video and show/hide fields
+        const lessonType = document.getElementById('lessonType');
+        lessonType.value = 'video';
+        toggleLessonFields();
+        // Add one empty quiz question for quiz type (will be shown only if type changes to quiz)
+        addQuizQuestion();
+        document.getElementById('addLessonModal').classList.remove('hidden');
+    }
+
+    function toggleLessonFields() {
+        const type = document.getElementById('lessonType').value;
+        const videoDiv = document.getElementById('videoFields');
+        const notesDiv = document.getElementById('notesFields');
+        const quizDiv = document.getElementById('quizFields');
+        if (type === 'video') {
+            videoDiv.classList.remove('hidden');
+            notesDiv.classList.add('hidden');
+            quizDiv.classList.add('hidden');
+        } else if (type === 'reading') {
+            videoDiv.classList.add('hidden');
+            notesDiv.classList.remove('hidden');
+            quizDiv.classList.add('hidden');
+        } else if (type === 'quiz') {
+            videoDiv.classList.add('hidden');
+            notesDiv.classList.add('hidden');
+            quizDiv.classList.remove('hidden');
+        }
+    }
+
+    // Listen to type change
+    document.getElementById('lessonType').addEventListener('change', toggleLessonFields);
+
+    function addQuizQuestion() {
+        const container = document.getElementById('quizContainer');
+        const qDiv = document.createElement('div');
+        qDiv.className = 'border p-3 rounded bg-gray-50 relative';
+        qDiv.innerHTML = `
+            <button onclick="this.parentElement.remove()" class="absolute top-1 right-2 text-red-500 text-sm">✖</button>
+            <input type="text" placeholder="Question" class="q-text w-full p-1 border rounded mb-2">
+            <div class="grid grid-cols-2 gap-2">
+                <input type="text" placeholder="Option 1" class="q-opt w-full p-1 border rounded">
+                <input type="text" placeholder="Option 2" class="q-opt w-full p-1 border rounded">
+                <input type="text" placeholder="Option 3" class="q-opt w-full p-1 border rounded">
+                <input type="text" placeholder="Option 4" class="q-opt w-full p-1 border rounded">
+            </div>
+            <select class="q-correct w-full p-1 border rounded mt-2">
+                <option value="0">Correct: Option 1</option><option value="1">Option 2</option><option value="2">Option 3</option><option value="3">Option 4</option>
+            </select>
+        `;
+        container.appendChild(qDiv);
+    }
+
+    async function saveTypedLesson() {
+        const title = document.getElementById('lessonTitle').value;
+        if (!title) return alert('Lesson title required');
+        const lessonType = document.getElementById('lessonType').value;
+        let videoUrl = '';
+        let notes = '';
+        let quiz = [];
+
+        if (lessonType === 'video') {
+            const videoFile = document.getElementById('lessonVideoFile').files[0];
+            const videoUrlInput = document.getElementById('lessonVideoUrl').value;
+            if (videoFile) {
+                const formData = new FormData();
+                formData.append('video', videoFile);
+                const uploadRes = await fetch(`${API_BASE}/api/upload/video`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+                const uploadData = await uploadRes.json();
+                if (uploadRes.ok) videoUrl = uploadData.videoUrl;
+                else return alert('Video upload failed');
+            } else if (videoUrlInput) {
+                videoUrl = videoUrlInput;
+            } else {
+                return alert('Please provide a video file or URL');
+            }
+        } else if (lessonType === 'reading') {
+            notes = document.getElementById('lessonNotes').value;
+            if (!notes) return alert('Notes content is required for reading lesson');
+        } else if (lessonType === 'quiz') {
+            const quizDivs = document.querySelectorAll('#quizContainer > div');
+            if (quizDivs.length === 0) return alert('Add at least one MCQ');
+            quizDivs.forEach(div => {
+                const q = div.querySelector('.q-text')?.value;
+                if (!q) return;
+                const opts = Array.from(div.querySelectorAll('.q-opt')).map(i => i.value);
+                const correct = parseInt(div.querySelector('.q-correct').value);
+                quiz.push({ question: q, options: opts, correct });
+            });
+            if (quiz.length === 0) return alert('Please add valid quiz questions');
+        } else {
+            return alert('Invalid lesson type');
+        }
+
+        const lessonData = { title, videoUrl, notes, quiz };
+
+        // Debug: console log to check quiz data
+        console.log('Saving lesson:', lessonData);
+
+        const res = await fetch(`${API_BASE}/api/instructor/courses/${currentCourseForManage}/modules/${currentLessonModuleIndex}/lessons`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(lessonData)
+        });
+        if (res.ok) {
+            alert('Lesson added successfully');
+            closeModal('addLessonModal');
+            openManageCourse(currentCourseForManage, document.getElementById('manageCourseTitle').innerText);
+        } else {
+            const err = await res.json();
+            alert('Error: ' + (err.error || 'Failed to add lesson'));
+        }
+    }
+
+    async function deleteLesson(courseId, moduleIdx, lessonIdx) {
+        if (!confirm('Delete this lesson?')) return;
+        // Call backend delete endpoint (you must implement it)
+        try {
+            const res = await fetch(`${API_BASE}/api/instructor/courses/${courseId}/modules/${moduleIdx}/lessons/${lessonIdx}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok) {
+                alert('Lesson deleted');
+                openManageCourse(currentCourseForManage, document.getElementById('manageCourseTitle').innerText);
+            } else {
+                alert('Delete endpoint not implemented on server.');
+            }
+        } catch(e) { alert('Error: ' + e.message); }
+    }
+
+    // Final exam functions (unchanged)
+    let examCourseIdGlobal = null;
+    function openFinalExamModal(courseId, title) {
+        examCourseIdGlobal = courseId;
+        document.getElementById('examCourseId').value = courseId;
+        document.getElementById('examCourseTitle').innerText = title;
+        document.getElementById('finalExamModal').classList.remove('hidden');
+        document.getElementById('finalExamQuestions').innerHTML = '';
+        addFinalExamQuestion();
+    }
+
+    function addFinalExamQuestion() {
+        const container = document.getElementById('finalExamQuestions');
+        const div = document.createElement('div');
+        div.className = 'border p-3 rounded bg-gray-50 relative';
+        div.innerHTML = `
+            <button onclick="this.parentElement.remove()" class="absolute top-1 right-2 text-red-500 text-sm">✖</button>
+            <input type="text" placeholder="Question" class="exam-q w-full p-1 border rounded mb-2">
+            <div class="grid grid-cols-2 gap-2">
+                <input type="text" placeholder="Option 1" class="exam-opt w-full p-1 border rounded">
+                <input type="text" placeholder="Option 2" class="exam-opt w-full p-1 border rounded">
+                <input type="text" placeholder="Option 3" class="exam-opt w-full p-1 border rounded">
+                <input type="text" placeholder="Option 4" class="exam-opt w-full p-1 border rounded">
+            </div>
+            <select class="exam-correct w-full p-1 border rounded mt-2">
+                <option value="0">Correct: Option 1</option><option value="1">Option 2</option><option value="2">Option 3</option><option value="3">Option 4</option>
+            </select>
+        `;
+        container.appendChild(div);
+    }
+
+    async function saveFinalExam() {
+        const questions = [];
+        document.querySelectorAll('#finalExamQuestions > div').forEach(div => {
+            const q = div.querySelector('.exam-q').value;
+            if (!q) return;
+            const opts = Array.from(div.querySelectorAll('.exam-opt')).map(i => i.value);
+            const correct = parseInt(div.querySelector('.exam-correct').value);
+            questions.push({ question: q, options: opts, correct });
+        });
+        if (!questions.length) return alert('Add at least one question');
+        await apiCall(`courses/${examCourseIdGlobal}/final-exam`, 'POST', { questions });
+        alert('Final exam saved');
+        closeModal('finalExamModal');
+        loadMyCourses();
+    }
+
+    function showCreateCourseModal() {
+        document.getElementById('createCourseModal').classList.remove('hidden');
+    }
+
+    document.getElementById('createCourseForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const title = document.getElementById('courseTitle').value;
+        const description = document.getElementById('courseDesc').value;
+        const price = parseInt(document.getElementById('coursePrice').value);
+        const level = document.getElementById('courseLevel').value;
+        await apiCall('courses', 'POST', { title, description, price, level });
+        alert('Course created, pending admin approval');
+        closeModal('createCourseModal');
+        loadMyCourses();
+        fetchAllCourses();
+    });
+
+    function closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+    }
+
+    function logout() { localStorage.clear(); window.location.href = 'login.html'; }
+    function escapeHtml(str) { return str.replace(/[&<>]/g, function(m) { if(m==='&') return '&amp;'; if(m==='<') return '&lt;'; if(m==='>') return '&gt;'; return m; }); }
+
+    loadMyCourses();
+    fetchAllCourses();
+</script>
+<!-- Unified Professional Disclaimer Section -->
+<footer class="bg-gray-900 text-white pt-16 pb-8 font-sans">
+    <div class="container mx-auto px-6">
+        <!-- Main Links Grid -->
+        <div class="grid md:grid-cols-2 lg:grid-cols-5 gap-12 mb-16">
+            <div>
+                <h3 class="font-bold text-xl mb-6 flex items-center tracking-tight">
+                    <span class="text-2xl mr-2">🎓</span> Pak eduToll
+                </h3>
+                <ul class="space-y-3 text-sm text-gray-400">
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">About Our Vision</a></li>
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">Leadership</a></li>
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">Careers</a></li>
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">Catalog</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3 class="font-bold text-sm uppercase tracking-widest text-gray-200 mb-6">Programs</h3>
+                <ul class="space-y-3 text-sm text-gray-400">
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">Professional Certificates</a></li>
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">MasterTrack® Degrees</a></li>
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">University Degrees</a></li>
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">Enterprise Solutions</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3 class="font-bold text-sm uppercase tracking-widest text-gray-200 mb-6">Partners</h3>
+                <ul class="space-y-3 text-sm text-gray-400">
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">For Government</a></li>
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">For Campus</a></li>
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">Become a Partner</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3 class="font-bold text-sm uppercase tracking-widest text-gray-200 mb-6">Support</h3>
+                <ul class="space-y-3 text-sm text-gray-400">
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">Help Center</a></li>
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">Contact Us</a></li>
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">Accessibility</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3 class="font-bold text-sm uppercase tracking-widest text-gray-200 mb-6">Resources</h3>
+                <ul class="space-y-3 text-sm text-gray-400">
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">Beta Testers</a></li>
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">Tech Blog</a></li>
+                    <li><a href="#" class="hover:text-blue-400 transition-colors">Learner Stories</a></li>
+                </ul>
+            </div>
+        </div>
+
+<!-- Unified Professional Disclaimer Section -->
+<div class="border-t border-gray-800 py-12">
+    <div class="max-w-6xl mx-auto">
+        <!-- Section Header -->
+        <div class="text-center mb-10">
+            <h4 class="text-xs font-black text-gray-500 uppercase tracking-[0.3em] mb-2">Legal Compliance & Code of Ethics</h4>
+            <div class="h-1 w-20 bg-blue-600 mx-auto rounded-full"></div>
+        </div>
+
+        <div class="grid lg:grid-cols-3 gap-12">
+            
+            <!-- 1. ENGLISH: Global Standards -->
+            <div class="space-y-4">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="w-2 h-2 bg-blue-500 rounded-full"></span>
+                    <h5 class="text-blue-400 text-xs font-black uppercase tracking-wider">English Terms</h5>
+                </div>
+                <div class="bg-gray-800/30 p-5 rounded-2xl border border-gray-700/50">
+                    <p class="text-[11px] leading-relaxed text-gray-400 italic mb-3">"Empowering Education through Integrity"</p>
+                    <p class="text-[11px] leading-relaxed text-gray-300">
+                        <b>Content Integrity:</b> Instructors are responsible for verifying the accuracy of all quizzes and educational materials. Content must remain unbiased and aligned with official curriculum standards. <br><br>
+                        <b>Intellectual Property:</b> By uploading content, the instructor certifies that the material is original or used under valid legal licenses. <br><br>
+                        <b>Data Ethics:</b> Access to student performance data is strictly for academic evaluation. Disclosure of such data to third parties is a violation of platform policy.
+                    </p>
+                </div>
+            </div>
+
+            <!-- 2. URDU: Local Compliance -->
+            <div class="space-y-4 text-right" dir="rtl">
+                <div class="flex items-center justify-end gap-2 mb-2">
+                    <h5 class="text-green-400 text-xs font-black uppercase tracking-wider font-urdu">اردو قانونی شرائط</h5>
+                    <span class="w-2 h-2 bg-green-500 rounded-full"></span>
+                </div>
+                <div class="bg-gray-800/30 p-5 rounded-2xl border border-gray-700/50">
+                    <p class="text-[12px] leading-relaxed text-gray-400 italic mb-3">"دیانتداری کے ذریعے تعلیمی ترقی"</p>
+                    <p class="text-[13px] leading-relaxed text-gray-300 font-medium">
+                        <b>مواد کی درستگی:</b> انسٹرکٹر تمام کوئز اور تعلیمی مواد کی درستگی کی جانچ پڑتال کا ذمہ دار ہے. مواد کا غیر جانبدارانہ ہونا لازمی ہے.<br><br>
+                        <b>ذمہ دارحقوقِ دانش:</b> مواد اپ لوڈ کر کے، انسٹرکٹر تصدیق کرتا ہے کہ یہ مواد اس کا اپنا ہے یا قانونی طور پر حاصل شدہ ہے.<br><br>
+                        <b>ڈیٹا کی رازداری:</b> طالب علموں کا ریکارڈ صرف تعلیمی جانچ کے لیے استعمال کیا جا سکتا ہے. ڈیٹا کی غیر متعلقہ منتقلی سختی سے منع ہے.
+                    </p>
+                    </p>
+                </div>
+            </div>
+
+            <!-- 3. SINDHI: Regional Inclusivity -->
+            <div class="space-y-4 text-right" dir="rtl">
+                <div class="flex items-center justify-end gap-2 mb-2">
+                    <h5 class="text-orange-400 text-xs font-black uppercase tracking-wider">سنڌي قانوني شرطون</h5>
+                    <span class="w-2 h-2 bg-orange-400 rounded-full"></span>
+                </div>
+                <div class="bg-gray-800/30 p-5 rounded-2xl border border-gray-700/50">
+                    <p class="text-[12px] leading-relaxed text-gray-400 italic mb-3">"ديانتداري سان تعليمي واڌارو"</p>
+                    <p class="text-[13px] leading-relaxed text-gray-300 font-medium">
+                        <b>مواد جي درستگي:</b> انسٽرڪٽر سمورن ڪوئيز ۽ تعليمي مواد جي درستگي جو ذميوار آهي. مواد جو غير جانبدار هجڻ ضروري آهي.<br><br>
+                        <b></b>ملڪيت جا حق:</b> مواد اپ لوڊ ڪرڻ سان، انسٽرڪٽر تصديق ڪري ٿو ته مواد قانوني طور تي درست ۽ پنهنجو تيار ڪيل آهي.<br><br>
+                        <b>ڊيٽا جي رازداري:</b> شاگردن جو رڪارڊ صرف تعليمي مقصدن لاءِ استعمال ٿي سگهي ٿو. ڊيٽا ڪنهن ٻئي سان شيئر ڪرڻ منع آهي.
+                    </p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+
+
+        <!-- Social & App Stores -->
+        <div class="flex flex-col md:flex-row justify-between items-center py-8 border-t border-gray-800 gap-6">
+            <div class="flex space-x-6">
+                <a href="#" class="text-gray-500 hover:text-white transition-all transform hover:-translate-y-1"><i class="fab fa-facebook text-xl"></i></a>
+                <a href="#" class="text-gray-500 hover:text-white transition-all transform hover:-translate-y-1"><i class="fab fa-linkedin text-xl"></i></a>
+                <a href="#" class="text-gray-500 hover:text-white transition-all transform hover:-translate-y-1"><i class="fab fa-youtube text-xl"></i></a>
+                <a href="#" class="text-gray-500 hover:text-white transition-all transform hover:-translate-y-1"><i class="fab fa-instagram text-xl"></i></a>
+            </div>
+            <div class="flex space-x-4">
+                <a href="#" class="flex items-center space-x-3 bg-black/50 border border-gray-700 px-5 py-2 rounded-xl hover:bg-gray-800 transition-all">
+                    <i class="fab fa-apple text-2xl"></i>
+                    <div class="text-left"><p class="text-[10px] text-gray-400">Download on</p><p class="text-sm font-bold">App Store</p></div>
+                </a>
+                <a href="#" class="flex items-center space-x-3 bg-black/50 border border-gray-700 px-5 py-2 rounded-xl hover:bg-gray-800 transition-all">
+                    <i class="fab fa-google-play text-xl"></i>
+                    <div class="text-left"><p class="text-[10px] text-gray-400">Get it on</p><p class="text-sm font-bold">Google Play</p></div>
+                </a>
+            </div>
+        </div>
+
+        <!-- Final Bottom Bar -->
+        <div class="text-center pt-8 border-t border-gray-800">
+            <div class="flex justify-center items-center space-x-3 mb-4">
+                <span class="text-2xl">🎓</span>
+                <span class="font-bold text-lg tracking-tight">Pak eduToll</span>
+                <span class="h-4 w-[1px] bg-gray-700"></span>
+                <span class="text-[10px] font-bold text-green-500 border border-green-500/30 px-2 py-0.5 rounded uppercase">Certified B Corp</span>
+            </div>
+            <p class="text-xs text-gray-500">© 2026 Pak eduToll Inc. All rights reserved.</p>
+            <p class="text-[10px] text-gray-600 mt-2 font-medium tracking-wide">
+                HEC Recognized Platform | In Collaboration with PITB & Digital Pakistan Initiative
+            </p>
+        </div>
+    </div>
+</footer>
+</body>
+</html>
