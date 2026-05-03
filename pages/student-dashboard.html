@@ -720,18 +720,8 @@ async function refreshCourseData() {
         }
         document.getElementById('modalCourseContent').innerHTML = html;
         const enrolled = await checkEnrollment(currentCourseId);
-        if (enrolled) {
-            document.getElementById('modalEnrollButton').innerHTML = `<div class="flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-xl"><i class="fas fa-check-circle text-green-500"></i><span class="text-sm font-semibold text-green-800">You are enrolled in this course.</span></div>`;
-        } else {
-            const courseInfo = allCoursesData.find(c => c._id === currentCourseId);
-            document.getElementById('modalEnrollButton').innerHTML = `
-            <div class="flex gap-3 flex-wrap">
-                <button onclick="enrollNow('${currentCourseId}','easypaisa')" class="pet-btn pet-btn-primary flex-1" style="border-radius:8px;">
-                    ${courseInfo?.price===0 ? '<i class="fas fa-graduation-cap mr-2"></i>Enroll Free' : '<i class="fas fa-wallet mr-2"></i>Pay with EasyPaisa'}
-                </button>
-                ${courseInfo?.price>0 ? `<button onclick="enrollNow('${currentCourseId}','jazzcash')" class="pet-btn flex-1" style="background:#f5f3ff;color:#7c3aed;border:1.5px solid #ede9fe;border-radius:8px;"><i class="fas fa-wallet mr-2"></i>JazzCash</button>` : ''}
-            </div>`;
-        }
+        const courseInfo = allCoursesData.find(c => c._id === currentCourseId);
+        renderPaymentSection(enrolled, courseInfo, currentCourseId);
     } catch (e) {
         document.getElementById('modalCourseContent').innerHTML = '<p class="text-sm text-red-500 text-center py-6">Error loading course. Please refresh.</p>';
     }
@@ -745,21 +735,356 @@ async function checkEnrollment(courseId) {
     } catch { return false; }
 }
 
-async function enrollNow(courseId, method) {
+// ============================================================
+// PAYMENT GATEWAY — Conditional Access Logic
+// Rules:
+//   price === 0  → Free: grant access immediately
+//   price  >  0  → Paid: show payment method selector first;
+//                  unlock modules only after payment confirmed
+// ============================================================
+
+function renderPaymentSection(enrolled, courseInfo, courseId) {
+    const el = document.getElementById('modalEnrollButton');
+    if (!el) return;
+
+    // ── ALREADY ENROLLED → show green confirmation ──────────
+    if (enrolled) {
+        el.innerHTML = `
+        <div style="display:flex;align-items:center;gap:12px;padding:14px 16px;background:#f0fdf4;border:1.5px solid #86efac;border-radius:14px;">
+            <i class="fas fa-check-circle" style="color:#16a34a;font-size:1.1rem;"></i>
+            <div>
+                <p style="font-size:0.85rem;font-weight:700;color:#15803d;">Access Granted — You are enrolled</p>
+                <p style="font-size:0.75rem;color:#4ade80;margin-top:2px;">All modules and quizzes are unlocked for you.</p>
+            </div>
+        </div>`;
+        return;
+    }
+
+    const price = courseInfo?.price ?? 0;
+
+    // ── FREE COURSE → one-click enroll ───────────────────────
+    if (price === 0) {
+        el.innerHTML = `
+        <div style="border:1.5px solid #bfdbfe;border-radius:14px;overflow:hidden;">
+            <div style="background:#eff6ff;padding:12px 16px;display:flex;align-items:center;gap:10px;">
+                <i class="fas fa-unlock-alt" style="color:#0056d2;"></i>
+                <div>
+                    <p style="font-size:0.82rem;font-weight:700;color:#1e3a8a;">Free Course</p>
+                    <p style="font-size:0.72rem;color:#3b82f6;margin-top:1px;">Instant access — no payment required</p>
+                </div>
+                <span style="margin-left:auto;background:#0056d2;color:#fff;font-size:0.72rem;font-weight:700;padding:3px 10px;border-radius:99px;">FREE</span>
+            </div>
+            <div style="padding:12px 16px;">
+                <button onclick="enrollFree('${courseId}')" id="freeEnrollBtn"
+                    style="width:100%;padding:11px;background:#0056d2;color:#fff;border:none;border-radius:10px;font-size:0.85rem;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:opacity 0.2s;"
+                    onmouseover="this.style.opacity='0.88'" onmouseout="this.style.opacity='1'">
+                    <i class="fas fa-graduation-cap"></i> Enroll for Free — Get Instant Access
+                </button>
+            </div>
+        </div>`;
+        return;
+    }
+
+    // ── PAID COURSE → payment method selector ────────────────
+    el.innerHTML = `
+    <div style="border:1.5px solid #e5e7eb;border-radius:14px;overflow:hidden;" id="paymentGateway">
+
+        <!-- Header -->
+        <div style="background:linear-gradient(135deg,#0056d2 0%,#1d4ed8 100%);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;align-items:center;gap:10px;">
+                <i class="fas fa-lock" style="color:#bfdbfe;font-size:0.9rem;"></i>
+                <div>
+                    <p style="font-size:0.82rem;font-weight:700;color:#fff;">Paid Course — Secure Checkout</p>
+                    <p style="font-size:0.72rem;color:#bfdbfe;margin-top:1px;">Select a payment method to unlock all modules</p>
+                </div>
+            </div>
+            <span style="background:rgba(255,255,255,0.18);color:#fff;font-size:0.78rem;font-weight:800;padding:4px 12px;border-radius:99px;">PKR ${price.toLocaleString()}</span>
+        </div>
+
+        <!-- Method Selector -->
+        <div style="padding:14px 16px;" id="payMethodSelector">
+            <p style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#9ca3af;margin-bottom:10px;">Choose Payment Method</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+
+                <!-- EasyPaisa -->
+                <button onclick="showPaymentForm('${courseId}','easypaisa',${price})"
+                    style="padding:12px 8px;border:1.5px solid #e5e7eb;border-radius:12px;background:#fff;cursor:pointer;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:6px;"
+                    onmouseover="this.style.borderColor='#00a651';this.style.background='#f0fdf4';"
+                    onmouseout="this.style.borderColor='#e5e7eb';this.style.background='#fff';">
+                    <div style="width:36px;height:36px;border-radius:8px;background:#00a651;display:flex;align-items:center;justify-content:center;">
+                        <i class="fas fa-mobile-alt" style="color:#fff;font-size:0.9rem;"></i>
+                    </div>
+                    <span style="font-size:0.72rem;font-weight:700;color:#374151;">EasyPaisa</span>
+                    <span style="font-size:0.65rem;color:#6b7280;">Mobile Wallet</span>
+                </button>
+
+                <!-- JazzCash -->
+                <button onclick="showPaymentForm('${courseId}','jazzcash',${price})"
+                    style="padding:12px 8px;border:1.5px solid #e5e7eb;border-radius:12px;background:#fff;cursor:pointer;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:6px;"
+                    onmouseover="this.style.borderColor='#d40000';this.style.background='#fff5f5';"
+                    onmouseout="this.style.borderColor='#e5e7eb';this.style.background='#fff';">
+                    <div style="width:36px;height:36px;border-radius:8px;background:#d40000;display:flex;align-items:center;justify-content:center;">
+                        <i class="fas fa-sim-card" style="color:#fff;font-size:0.9rem;"></i>
+                    </div>
+                    <span style="font-size:0.72rem;font-weight:700;color:#374151;">JazzCash</span>
+                    <span style="font-size:0.65rem;color:#6b7280;">Mobile Wallet</span>
+                </button>
+
+                <!-- IBFT Bank Transfer -->
+                <button onclick="showPaymentForm('${courseId}','ibft',${price})"
+                    style="padding:12px 8px;border:1.5px solid #e5e7eb;border-radius:12px;background:#fff;cursor:pointer;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:6px;"
+                    onmouseover="this.style.borderColor='#7c3aed';this.style.background='#f5f3ff';"
+                    onmouseout="this.style.borderColor='#e5e7eb';this.style.background='#fff';">
+                    <div style="width:36px;height:36px;border-radius:8px;background:#7c3aed;display:flex;align-items:center;justify-content:center;">
+                        <i class="fas fa-university" style="color:#fff;font-size:0.9rem;"></i>
+                    </div>
+                    <span style="font-size:0.72rem;font-weight:700;color:#374151;">Bank / IBFT</span>
+                    <span style="font-size:0.65rem;color:#6b7280;">Direct Transfer</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Payment Form (injected below by showPaymentForm) -->
+        <div id="paymentFormArea"></div>
+
+    </div>`;
+}
+
+// ── Enroll in a Free course ──────────────────────────────────
+async function enrollFree(courseId) {
+    const btn = document.getElementById('freeEnrollBtn');
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Enrolling…'; }
     try {
         const res  = await fetch(`${API_BASE}/api/payments/create-order`, {
-            method: 'POST', headers: authHeaders, body: JSON.stringify({ courseId, paymentMethod: method })
+            method: 'POST', headers: authHeaders,
+            body: JSON.stringify({ courseId, paymentMethod: 'free' })
         });
         const data = await res.json();
-        if (!res.ok) return alert(data.error || 'Enrollment failed');
-        if (data.free) {
-            showToast('Enrolled successfully! 🎉', 'success');
-            loadStudentStats();
-            refreshCourseData();
-        } else if (data.paymentUrl) {
-            window.location.href = data.paymentUrl;
+        if (!res.ok) throw new Error(data.error || 'Enrollment failed');
+        showToast('Enrolled successfully! 🎉', 'success');
+        loadStudentStats();
+        await refreshCourseData();
+    } catch (err) {
+        showToast(err.message || 'Enrollment failed. Try again.', 'error');
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-graduation-cap"></i> Enroll for Free — Get Instant Access'; }
+    }
+}
+
+// ── Show payment form for chosen method ─────────────────────
+function showPaymentForm(courseId, method, price) {
+    // Highlight selected method card
+    document.querySelectorAll('#payMethodSelector button').forEach(b => {
+        b.style.borderColor = '#e5e7eb'; b.style.background = '#fff';
+    });
+
+    const formEl = document.getElementById('paymentFormArea');
+    if (!formEl) return;
+
+    const methodMeta = {
+        easypaisa: { color:'#00a651', label:'EasyPaisa', icon:'fa-mobile-alt', accent:'#f0fdf4', border:'#86efac' },
+        jazzcash:  { color:'#d40000', label:'JazzCash',  icon:'fa-sim-card',  accent:'#fff5f5', border:'#fca5a5' },
+        ibft:      { color:'#7c3aed', label:'Bank Transfer (IBFT)', icon:'fa-university', accent:'#f5f3ff', border:'#c4b5fd' }
+    };
+    const m = methodMeta[method];
+
+    let formBody = '';
+    if (method === 'easypaisa' || method === 'jazzcash') {
+        const instructions = method === 'easypaisa'
+            ? 'Dial <b>*786#</b> → Send Money → Enter Merchant ID: <b>12345</b>'
+            : 'Open JazzCash App → Send Money → Merchant ID: <b>PET-2026</b>';
+        formBody = `
+        <div style="background:${m.accent};border:1px solid ${m.border};border-radius:10px;padding:12px 14px;margin-bottom:12px;">
+            <p style="font-size:0.75rem;font-weight:700;color:#374151;margin-bottom:4px;"><i class="fas fa-info-circle" style="color:${m.color};margin-right:4px;"></i>How to Pay</p>
+            <p style="font-size:0.75rem;color:#6b7280;line-height:1.6;">${instructions}</p>
+            <p style="font-size:0.75rem;color:#374151;margin-top:6px;font-weight:600;">Amount: <span style="color:${m.color};">PKR ${price.toLocaleString()}</span></p>
+        </div>
+        <div style="margin-bottom:10px;">
+            <label style="display:block;font-size:0.75rem;font-weight:600;color:#374151;margin-bottom:4px;">Your ${m.label} Mobile Number *</label>
+            <input type="tel" id="payMobileNum" placeholder="e.g. 03001234567" maxlength="11"
+                style="width:100%;padding:9px 12px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:0.83rem;color:#374151;outline:none;box-sizing:border-box;"
+                onfocus="this.style.borderColor='${m.color}'" onblur="this.style.borderColor='#e5e7eb'">
+        </div>
+        <div style="margin-bottom:4px;">
+            <label style="display:block;font-size:0.75rem;font-weight:600;color:#374151;margin-bottom:4px;">Transaction Reference / TxID *</label>
+            <input type="text" id="payTxnRef" placeholder="e.g. EP20264523789 or JC-TXN-98321"
+                style="width:100%;padding:9px 12px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:0.83rem;color:#374151;outline:none;box-sizing:border-box;"
+                onfocus="this.style.borderColor='${m.color}'" onblur="this.style.borderColor='#e5e7eb'">
+            <p style="font-size:0.7rem;color:#9ca3af;margin-top:4px;">Enter the reference number from your ${m.label} confirmation SMS</p>
+        </div>`;
+    } else {
+        // IBFT
+        formBody = `
+        <div style="background:#f5f3ff;border:1px solid #c4b5fd;border-radius:10px;padding:12px 14px;margin-bottom:12px;">
+            <p style="font-size:0.75rem;font-weight:700;color:#374151;margin-bottom:6px;"><i class="fas fa-university" style="color:#7c3aed;margin-right:4px;"></i>Bank Transfer Details</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.73rem;">
+                <div><span style="color:#9ca3af;">Bank:</span> <span style="font-weight:600;color:#374151;">Meezan Bank</span></div>
+                <div><span style="color:#9ca3af;">Title:</span> <span style="font-weight:600;color:#374151;">Pak eduToll Pvt Ltd</span></div>
+                <div style="grid-column:1/-1;"><span style="color:#9ca3af;">IBAN:</span> <span style="font-weight:600;color:#374151;letter-spacing:0.05em;">PK36MEZN0001170101006122</span></div>
+                <div><span style="color:#9ca3af;">Amount:</span> <span style="font-weight:700;color:#7c3aed;">PKR ${price.toLocaleString()}</span></div>
+                <div><span style="color:#9ca3af;">Ref:</span> <span style="font-weight:600;color:#374151;">COURSE-${courseId.slice(-6).toUpperCase()}</span></div>
+            </div>
+        </div>
+        <div style="margin-bottom:10px;">
+            <label style="display:block;font-size:0.75rem;font-weight:600;color:#374151;margin-bottom:4px;">Your Full Name (Account Title) *</label>
+            <input type="text" id="ibftAccountTitle" placeholder="e.g. Muhammad Ali Khan"
+                style="width:100%;padding:9px 12px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:0.83rem;outline:none;box-sizing:border-box;"
+                onfocus="this.style.borderColor='#7c3aed'" onblur="this.style.borderColor='#e5e7eb'">
+        </div>
+        <div style="margin-bottom:10px;">
+            <label style="display:block;font-size:0.75rem;font-weight:600;color:#374151;margin-bottom:4px;">Your Bank IBAN *</label>
+            <input type="text" id="ibftIban" placeholder="e.g. PK00XXXX0000000000000000"
+                style="width:100%;padding:9px 12px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:0.83rem;outline:none;box-sizing:border-box;"
+                onfocus="this.style.borderColor='#7c3aed'" onblur="this.style.borderColor='#e5e7eb'">
+        </div>
+        <div style="margin-bottom:4px;">
+            <label style="display:block;font-size:0.75rem;font-weight:600;color:#374151;margin-bottom:4px;">Bank Transaction Reference Number *</label>
+            <input type="text" id="ibftRef" placeholder="e.g. TXN2026091234 (min 6 chars)"
+                style="width:100%;padding:9px 12px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:0.83rem;outline:none;box-sizing:border-box;"
+                onfocus="this.style.borderColor='#7c3aed'" onblur="this.style.borderColor='#e5e7eb'">
+            <p style="font-size:0.7rem;color:#9ca3af;margin-top:4px;">From your bank's transaction confirmation or internet banking receipt</p>
+        </div>`;
+    }
+
+    formEl.innerHTML = `
+    <div style="border-top:1px solid #f3f4f6;padding:14px 16px 16px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+            <div style="width:26px;height:26px;border-radius:6px;background:${m.color};display:flex;align-items:center;justify-content:center;">
+                <i class="fas ${m.icon}" style="color:#fff;font-size:0.7rem;"></i>
+            </div>
+            <p style="font-size:0.82rem;font-weight:700;color:#111827;">${m.label} Payment</p>
+            <button onclick="cancelPaymentForm()" style="margin-left:auto;background:none;border:none;color:#9ca3af;cursor:pointer;font-size:0.75rem;padding:0;">
+                <i class="fas fa-times"></i> Change
+            </button>
+        </div>
+        ${formBody}
+        <button onclick="processPayment('${courseId}','${method}')" id="confirmPayBtn"
+            style="width:100%;margin-top:12px;padding:11px;background:${m.color};color:#fff;border:none;border-radius:10px;font-size:0.85rem;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:opacity 0.2s;"
+            onmouseover="this.style.opacity='0.88'" onmouseout="this.style.opacity='1'">
+            <i class="fas fa-shield-alt"></i> Confirm & Verify Payment
+        </button>
+        <p style="font-size:0.68rem;color:#9ca3af;text-align:center;margin-top:8px;">
+            <i class="fas fa-lock" style="margin-right:3px;"></i>Simulated gateway — no real charges made
+        </p>
+    </div>`;
+}
+
+function cancelPaymentForm() {
+    const formEl = document.getElementById('paymentFormArea');
+    if (formEl) formEl.innerHTML = '';
+}
+
+// ── Process payment (dispatches to correct handler) ─────────
+async function processPayment(courseId, method) {
+    if (method === 'ibft') {
+        await processIBFT(courseId);
+    } else {
+        await processWalletPayment(courseId, method);
+    }
+}
+
+// ── EasyPaisa / JazzCash: redirect to mock payment page ─────
+async function processWalletPayment(courseId, method) {
+    const mobile = (document.getElementById('payMobileNum')?.value || '').trim();
+    const ref    = (document.getElementById('payTxnRef')?.value   || '').trim();
+
+    if (!mobile || mobile.length < 10) {
+        return flashError('payMobileNum', 'Please enter a valid 11-digit mobile number.');
+    }
+    if (!ref || ref.length < 6) {
+        return flashError('payTxnRef', 'Please enter a valid transaction reference (min 6 chars).');
+    }
+
+    const btn = document.getElementById('confirmPayBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Verifying…';
+
+    try {
+        const res  = await fetch(`${API_BASE}/api/payments/create-order`, {
+            method: 'POST', headers: authHeaders,
+            body: JSON.stringify({ courseId, paymentMethod: method })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Payment failed');
+        if (data.paymentUrl) {
+            // Simulate a brief "processing" delay then redirect
+            btn.innerHTML = '<i class="fas fa-check-circle"></i> Payment accepted — Redirecting…';
+            setTimeout(() => { window.location.href = data.paymentUrl; }, 1200);
+        } else if (data.free) {
+            showPaymentSuccess(courseId);
         }
-    } catch { alert('Enrollment error. Please try again.'); }
+    } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-shield-alt"></i> Confirm & Verify Payment';
+        showToast(err.message || 'Payment failed. Please try again.', 'error');
+    }
+}
+
+// ── IBFT: verify reference inline, grant access immediately ──
+async function processIBFT(courseId) {
+    const accountTitle = (document.getElementById('ibftAccountTitle')?.value || '').trim();
+    const iban         = (document.getElementById('ibftIban')?.value         || '').trim();
+    const ref          = (document.getElementById('ibftRef')?.value           || '').trim();
+
+    if (!accountTitle) return flashError('ibftAccountTitle', 'Please enter your account title.');
+    if (!iban || iban.length < 10) return flashError('ibftIban', 'Please enter a valid IBAN.');
+    if (!ref || ref.length < 6)    return flashError('ibftRef', 'Reference must be at least 6 characters.');
+
+    const btn = document.getElementById('confirmPayBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Verifying Transfer…';
+
+    try {
+        const res  = await fetch(`${API_BASE}/api/payments/verify-ibft`, {
+            method: 'POST', headers: authHeaders,
+            body: JSON.stringify({ courseId, accountTitle, iban, referenceNumber: ref })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'IBFT verification failed');
+        showPaymentSuccess(courseId);
+    } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-shield-alt"></i> Confirm & Verify Payment';
+        showToast(err.message || 'Verification failed. Check your reference number.', 'error');
+    }
+}
+
+// ── Show success state inside the modal ─────────────────────
+async function showPaymentSuccess(courseId) {
+    const el = document.getElementById('paymentGateway') || document.getElementById('modalEnrollButton');
+    const area = document.getElementById('paymentGateway');
+    if (area) {
+        area.innerHTML = `
+        <div style="padding:28px 20px;text-align:center;">
+            <div style="width:56px;height:56px;border-radius:50%;background:#f0fdf4;border:2px solid #86efac;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+                <i class="fas fa-check" style="color:#16a34a;font-size:1.3rem;"></i>
+            </div>
+            <p style="font-size:1rem;font-weight:800;color:#15803d;margin-bottom:6px;">Payment Verified!</p>
+            <p style="font-size:0.82rem;color:#6b7280;margin-bottom:18px;">You now have full access to all modules and quizzes.</p>
+            <button onclick="refreshCourseData()" style="padding:10px 24px;background:#0056d2;color:#fff;border:none;border-radius:10px;font-size:0.85rem;font-weight:700;cursor:pointer;">
+                <i class="fas fa-unlock-alt" style="margin-right:6px;"></i>Open Course
+            </button>
+        </div>`;
+    }
+    showToast('Payment verified! Course unlocked 🎉', 'success');
+    await Promise.all([loadStudentStats(), loadLeaderboard()]);
+}
+
+// ── Flash validation error on an input ──────────────────────
+function flashError(inputId, message) {
+    const el = document.getElementById(inputId);
+    if (el) {
+        el.style.borderColor = '#dc2626';
+        el.style.background  = '#fef2f2';
+        el.focus();
+        setTimeout(() => { el.style.borderColor = '#e5e7eb'; el.style.background = '#fff'; }, 2500);
+    }
+    showToast(message, 'error');
+}
+
+// ── Legacy enrollNow kept for backward compatibility ─────────
+async function enrollNow(courseId, method) {
+    if (method === 'free' || method === undefined) { enrollFree(courseId); return; }
+    await processWalletPayment(courseId, method);
 }
 
 function toggleModule(header) {

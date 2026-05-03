@@ -102,7 +102,7 @@ const transactionSchema = new mongoose.Schema({
   amount: Number,
   adminCut: Number,
   instructorCut: Number,
-  paymentMethod: { type: String, enum: ['easypaisa', 'jazzcash'] },
+  paymentMethod: { type: String, enum: ['easypaisa', 'jazzcash', 'ibft'] },
   transactionId: { type: String, unique: true },
   status: { type: String, default: 'completed' },
   createdAt: { type: Date, default: Date.now }
@@ -274,6 +274,49 @@ app.get('/mock-payment', async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).send('Payment error');
+  }
+});
+
+// ======================= IBFT DIRECT ENROLLMENT =======================
+app.post('/api/payments/verify-ibft', protect, async (req, res) => {
+  try {
+    const { courseId, accountTitle, iban, referenceNumber } = req.body;
+    if (!courseId || !referenceNumber) {
+      return res.status(400).json({ success: false, error: 'Reference number and course are required' });
+    }
+    const course = await Course.findById(courseId);
+    if (!course || course.status !== 'published') {
+      return res.status(400).json({ success: false, error: 'Course not available' });
+    }
+    const existing = await Enrollment.findOne({ studentId: req.user._id, courseId });
+    if (existing) {
+      return res.status(400).json({ success: false, error: 'Already enrolled in this course' });
+    }
+    // Simulate IBFT verification (format check)
+    if (referenceNumber.trim().length < 6) {
+      return res.status(400).json({ success: false, error: 'Invalid reference number. Must be at least 6 characters.' });
+    }
+    // Create enrollment
+    await Enrollment.create({ studentId: req.user._id, courseId });
+    await User.findByIdAndUpdate(req.user._id, {
+      $push: { enrolledCourses: { courseId, paymentStatus: 'completed', enrolledAt: new Date() } }
+    });
+    const transactionId = 'IBFT-' + referenceNumber.trim().toUpperCase() + '-' + Date.now();
+    const adminCut = course.price * 0.2;
+    const instructorCut = course.price * 0.8;
+    await Transaction.create({
+      courseId,
+      studentId: req.user._id,
+      instructorId: course.instructorId,
+      amount: course.price,
+      adminCut, instructorCut,
+      paymentMethod: 'ibft',
+      transactionId
+    });
+    res.json({ success: true, transactionId, message: 'IBFT verified. You are now enrolled!' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
