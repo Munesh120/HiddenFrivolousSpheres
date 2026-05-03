@@ -33,37 +33,50 @@
     </div>
 
     <script>
-        const API_BASE = 'http://localhost:5001';
         const form = document.getElementById('loginForm');
         const errorDiv = document.getElementById('errorMsg');
 
-        form.addEventListener('submit', async (e) => {
+        const showError = (message) => {
+            errorDiv.textContent = message;
+            errorDiv.classList.remove('hidden');
+            setTimeout(() => errorDiv.classList.add('hidden'), 3000);
+        };
+
+        const getRegisteredUsers = () => {
+            const stored = localStorage.getItem('registeredUsers');
+            if (!stored || stored.trim() === '') return [];
+            try {
+                const parsed = JSON.parse(stored);
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (err) {
+                console.warn('registeredUsers was corrupted, resetting.', err);
+                localStorage.setItem('registeredUsers', '[]');
+                return [];
+            }
+        };
+
+        form.addEventListener('submit', (e) => {
             e.preventDefault();
-            const email = document.getElementById('email').value;
+            const email = document.getElementById('email').value.trim().toLowerCase();
             const password = document.getElementById('password').value;
 
-            try {
-                const res = await fetch(`${API_BASE}/api/auth/login`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, password })
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Login failed');
-                localStorage.setItem('token', data.token);
-                localStorage.setItem('user', JSON.stringify(data.user));
-                // Redirect based on role
-                if (data.user.role === 'admin') {
-                    window.location.href = 'admin-dashboard.html';
-                } else if (data.user.role === 'instructor') {
-                    window.location.href = 'instructor-dashboard.html';
-                } else {
-                    window.location.href = 'student-dashboard.html';
-                }
-            } catch (err) {
-                errorDiv.textContent = err.message;
-                errorDiv.classList.remove('hidden');
-                setTimeout(() => errorDiv.classList.add('hidden'), 3000);
+            const users = getRegisteredUsers();
+            const user = users.find((u) => u.email === email && u.password === password);
+
+            if (!user) {
+                showError('Invalid email or password');
+                return;
+            }
+
+            localStorage.setItem('token', 'demo-' + Date.now());
+            localStorage.setItem('user', JSON.stringify({ name: user.name, email: user.email, role: user.role }));
+
+            if (user.role === 'admin') {
+                window.location.href = 'admin-dashboard.html';
+            } else if (user.role === 'instructor') {
+                window.location.href = 'instructor-dashboard.html';
+            } else {
+                window.location.href = 'student-dashboard.html';
             }
         });
     </script>
